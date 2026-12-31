@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build global/jp macro JSON envelopes from FRED (primary) with fallback.
+"""Build global/jp macro JSON envelopes from FRED (primary) with Yahoo & J-Quants fallback.
 Standard library only (runs on GitHub Actions and Android Pydroid 3).
 """
 
@@ -50,8 +50,11 @@ def eval_freshness(date_str: str | None, now_jst: datetime, stale_hours: float) 
         return "stale"
 
 
-def http_get_text(url: str, timeout: int = 20) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": "macro-global-actions/1.0"})
+def http_get_text(url: str, headers: dict[str, str] | None = None, timeout: int = 20) -> str:
+    hdrs = {"User-Agent": "macro-global-actions/1.0"}
+    if headers:
+        hdrs.update(headers)
+    req = urllib.request.Request(url, headers=hdrs)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
@@ -108,6 +111,45 @@ def fetch_fred_series(series_id: str, api_key: str, now_jst: datetime, stale_hou
     return {"points": points, "status": status, "asOf": as_of, "error": err}
 
 
+def fetch_yahoo_chart_series(symbol: str, now_jst: datetime, stale_hours: float) -> dict[str, Any]:
+    safe_sym = urllib.parse.quote(urllib.parse.unquote(symbol), safe="^=.-")
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{safe_sym}?range=2y&interval=1d"
+    try:
+        body = json.loads(http_get_text(url))
+        result = (body.get("chart", {}).get("result") or [{}])[0]
+        ts_list = result.get("timestamp") or []
+        closes = ((result.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        points: list[dict[str, Any]] = []
+        for ts, px in zip(ts_list, closes):
+            if not is_finite_num(px):
+                continue
+            ymd = datetime.fromtimestamp(int(ts), tz=JST).strftime("%Y-%m-%d")
+            points.append({"date": ymd, "value": float(px)})
+        points = sorted(points, key=lambda p: p["date"])[-300:]
+        if not points:
+            return {"points": [], "status": "missing", "asOf": None, "error": f"YAHOO_EMPTY:{symbol}"}
+        as_of = points[-1]["date"]
+        return {"points": points, "status": eval_freshness(as_of, now_jst, stale_hours), "asOf": as_of, "error": None}
+    except Exception as exc:
+        return {"points": [], "status": "missing", "asOf": None, "error": f"YAHOO_ERR:{symbol}:{exc}"}
+
+
+def fetch_jquants_daily_quotes(code: str, api_key: str, date_from: str, date_to: str) -> list[dict[str, Any]]:
+    if not api_key:
+        return []
+    qs = urllib.parse.urlencode({"code": code, "from": date_from, "to": date_to})
+    url = f"https://api.jquants.com/v2/equities/bars/daily?{qs}"
+    body = json.loads(http_get_text(url, headers={"x-api-key": api_key}))
+    rows = body.get("data") or body.get("daily_quotes") or []
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        d = str(r.get("Date") or r.get("date") or "").strip()
+        px = r.get("AdjustmentClose") if r.get("AdjustmentClose") is not None else r.get("Close")
+        if d and is_finite_num(px):
+            out.append({"date": d[:10], "value": float(px)})
+    return sorted(out, key=lambda p: p["date"])
+
+
 def calc_z_score(values: list[float], window: int = 60) -> float | None:
     valid = [v for v in values if is_finite_num(v)]
     if len(valid) < min(20, window):
@@ -145,7 +187,7 @@ def calc_pearson(pairs: list[tuple[float, float]]) -> float | None:
     return (num / den) if den else None
 
 
-def build_derived_global(series_map: dict[str, dict[str, Any]]) -> None:
+def build_derived_global(series_map: dict[str, dict[str, Any]], vcfg: dict[str, Any], errors: list[dict[str, str]]) -> None:
     y10 = series_map.get("g_us10y", {}).get("points", [])
     y2 = series_map.get("g_us2y", {}).get("points", [])
     m2 = {p["date"]: p["value"] for p in y2}
@@ -162,8 +204,57 @@ def build_derived_global(series_map: dict[str, dict[str, Any]]) -> None:
     else:
         series_map["g_curve_10_2"] = {"points": [], "status": "missing", "asOf": None, "error": "curve inputs missing"}
 
+    mult = float(vcfg.get("cu_au_multiplier", 1000.0))
+    cu = series_map.get("g_cu", {}).get("points", [])
+    au = series_map.get("g_au", {}).get("points", [])
+    au_map = {p["date"]: p["value"] for p in au if is_finite_num(p.get("value")) and p["value"] != 0}
+    cu_au = [
+        {"date": p["date"], "value": (p["value"] / au_map[p["date"]]) * mult}
+        for p in cu
+        if p["date"] in au_map and is_finite_num(p.get("value"))
+    ]
+    if cu_au:
+        st_c = series_map.get("g_cu", {}).get("status", "missing")
+        st_a = series_map.get("g_au", {}).get("status", "missing")
+        series_map["g_cu_au"] = {
+            "points": cu_au[-300:],
+            "status": "ok" if st_c == "ok" and st_a == "ok" else "stale",
+            "asOf": cu_au[-1]["date"],
+            "error": None,
+        }
+    else:
+        series_map["g_cu_au"] = {"points": [], "status": "missing", "asOf": None, "error": "cu_au inputs missing"}
+        errors.append({"source": "YAHOO:HG=F/GC=F", "code": "MISSING_DERIVED", "message": "g_cu_au inputs missing"})
 
-def build_derived_jp(series_map: dict[str, dict[str, Any]]) -> None:
+    vix = series_map.get("g_vix", {}).get("points", [])
+    vix3m = series_map.get("g_vix3m", {}).get("points", [])
+    v3_map = {p["date"]: p["value"] for p in vix3m if is_finite_num(p.get("value"))}
+    vix_ts = [
+        {"date": p["date"], "value": p["value"] - v3_map[p["date"]]}
+        for p in vix
+        if p["date"] in v3_map and is_finite_num(p.get("value"))
+    ]
+    if vix_ts:
+        st_v = series_map.get("g_vix", {}).get("status", "missing")
+        st_3 = series_map.get("g_vix3m", {}).get("status", "missing")
+        series_map["g_vix_ts"] = {
+            "points": vix_ts[-300:],
+            "status": "ok" if st_v == "ok" and st_3 == "ok" else "stale",
+            "asOf": vix_ts[-1]["date"],
+            "error": None,
+        }
+    else:
+        series_map["g_vix_ts"] = {"points": [], "status": "missing", "asOf": None, "error": "vix_ts inputs missing"}
+        errors.append({"source": "YAHOO:^VIX/^VIX3M", "code": "MISSING_DERIVED", "message": "g_vix_ts inputs missing"})
+
+
+def build_derived_jp(
+    series_map: dict[str, dict[str, Any]],
+    vcfg: dict[str, Any],
+    jquants_key: str,
+    now_jst: datetime,
+    errors: list[dict[str, str]],
+) -> None:
     us10 = series_map.get("g_us10y", {}).get("points", [])
     jp10 = sorted(series_map.get("j_jp10y", {}).get("points", []), key=lambda p: p["date"])
     diff: list[dict[str, Any]] = []
@@ -213,12 +304,87 @@ def build_derived_jp(series_map: dict[str, dict[str, Any]]) -> None:
     else:
         series_map["j_wti_jpy"] = {"points": [], "status": "missing", "asOf": None, "error": "wti_jpy inputs missing"}
 
+    jq_cfg = vcfg.get("jquants_config") or {}
+    date_from = (now_jst - timedelta(days=450)).strftime("%Y-%m-%d")
+    date_to = now_jst.strftime("%Y-%m-%d")
+
+    topix_pts: list[dict[str, Any]] = []
+    basket_series: dict[str, list[dict[str, Any]]] = {}
+    if jq_cfg.get("enabled", True) and jquants_key:
+        topix_code = str(jq_cfg.get("topix_code", "0000"))
+        try:
+            topix_pts = fetch_jquants_daily_quotes(topix_code, jquants_key, date_from, date_to)
+        except Exception as exc:
+            errors.append({"source": f"JQUANTS:{topix_code}", "code": "FETCH_WARN", "message": str(exc)})
+        for code in jq_cfg.get("basket_codes", []):
+            try:
+                pts = fetch_jquants_daily_quotes(str(code), jquants_key, date_from, date_to)
+                if pts:
+                    basket_series[str(code)] = pts
+            except Exception as exc:
+                errors.append({"source": f"JQUANTS:{code}", "code": "FETCH_WARN", "message": str(exc)})
+
+    n225_pts = series_map.get("j_n225", {}).get("points", [])
+    topix_map = {p["date"]: p["value"] for p in topix_pts if is_finite_num(p.get("value")) and p["value"] != 0}
+    nt_pts = [
+        {"date": p["date"], "value": p["value"] / topix_map[p["date"]]}
+        for p in n225_pts
+        if p["date"] in topix_map and is_finite_num(p.get("value"))
+    ]
+    if nt_pts:
+        as_of = nt_pts[-1]["date"]
+        series_map["j_nt_ratio"] = {
+            "points": nt_pts[-300:],
+            "status": eval_freshness(as_of, now_jst, 216.0),
+            "asOf": as_of,
+            "error": None,
+        }
+    else:
+        series_map["j_nt_ratio"] = {"points": [], "status": "missing", "asOf": None, "error": "nt_ratio inputs missing"}
+        errors.append({"source": "JQUANTS/YAHOO", "code": "MISSING_DERIVED", "message": "j_nt_ratio inputs missing"})
+
+    ret_maps: list[dict[str, float]] = []
+    all_dates: set[str] = set()
+    for pts in basket_series.values():
+        rm: dict[str, float] = {}
+        for i in range(1, len(pts)):
+            prev_v, cur_v = pts[i - 1]["value"], pts[i]["value"]
+            if prev_v != 0:
+                d = pts[i]["date"]
+                rm[d] = (cur_v - prev_v) / prev_v
+                all_dates.add(d)
+        if rm:
+            ret_maps.append(rm)
+
+    if len(ret_maps) >= 2 and all_dates:
+        sorted_dates = sorted(all_dates)
+        crash_pts: list[dict[str, Any]] = []
+        for idx, d in enumerate(sorted_dates):
+            win = sorted_dates[max(0, idx - 19):idx + 1]
+            cnt = 0
+            for wd in win:
+                downs = sum(1 for rm in ret_maps if wd in rm and rm[wd] < 0)
+                if downs >= 2:
+                    cnt += 1
+            crash_pts.append({"date": d, "value": float(cnt)})
+        as_of = crash_pts[-1]["date"]
+        series_map["j_co_crash_20d"] = {
+            "points": crash_pts[-300:],
+            "status": eval_freshness(as_of, now_jst, 216.0),
+            "asOf": as_of,
+            "error": None,
+        }
+    else:
+        series_map["j_co_crash_20d"] = {"points": [], "status": "missing", "asOf": None, "error": "co_crash inputs missing"}
+        errors.append({"source": "JQUANTS:basket", "code": "MISSING_DERIVED", "message": "j_co_crash_20d inputs missing"})
+
 
 def build_view_envelope(
     view: str,
     cfg: dict[str, Any],
     prev_env: dict[str, Any] | None,
-    api_key: str,
+    fred_api_key: str,
+    jquants_api_key: str,
     now_jst: datetime,
 ) -> dict[str, Any]:
     vcfg = cfg["views"][view]
@@ -238,7 +404,7 @@ def build_view_envelope(
 
     for mid, fred_id in vcfg.get("fred_series", {}).items():
         stale_h = 1200.0 if mid == "j_jp10y" else (240.0 if mid == "ref_net_liq" else 216.0 if view == "jp" else 168.0)
-        entry = fetch_fred_series(fred_id, api_key, now_jst, stale_h)
+        entry = fetch_fred_series(fred_id, fred_api_key, now_jst, stale_h)
         if entry["error"]:
             errors.append({"source": f"FRED:{fred_id}", "code": "FETCH_WARN", "message": entry["error"]})
         if not entry["points"] and mid in prev_metrics and is_finite_num(prev_metrics[mid].get("value")):
@@ -251,8 +417,15 @@ def build_view_envelope(
             }
         series_map[mid] = entry
 
+    for mid, sym in vcfg.get("yahoo_series", {}).items():
+        stale_h = 216.0 if view == "jp" else 168.0
+        entry = fetch_yahoo_chart_series(sym, now_jst, stale_h)
+        if entry["error"]:
+            errors.append({"source": f"YAHOO:{sym}", "code": "FETCH_WARN", "message": entry["error"]})
+        series_map[mid] = entry
+
     if view == "global":
-        build_derived_global(series_map)
+        build_derived_global(series_map, vcfg, errors)
         metric_specs = [
             ("g_us2y", "米2年金利", 0, "abs"),
             ("g_us10y", "米10年金利", 0, "abs"),
@@ -269,7 +442,7 @@ def build_view_envelope(
             ("c_tips_gold", "実質金利 × 金", "g_tips10y", "g_gold_ret"),
         ]
     else:
-        build_derived_jp(series_map)
+        build_derived_jp(series_map, vcfg, jquants_api_key, now_jst, errors)
         metric_specs = [
             ("j_usdjpy", "ドル円", 1, "abs"),
             ("j_jp10y", "日本10年金利", 1, "abs"),
@@ -429,14 +602,15 @@ def main() -> None:
     cfg = load_json(Path(args.config))
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    api_key = os.environ.get("FRED_API_KEY", "").strip()
+    fred_api_key = os.environ.get("FRED_API_KEY", "").strip()
+    jquants_api_key = os.environ.get("JQUANTS_API_KEY", "").strip()
     now_jst = datetime.now(JST)
 
     views = ["global", "jp"] if args.view == "all" else [args.view]
     for v in views:
         out_path = out_dir / f"{v}.json"
         prev_env = load_json(out_path) if out_path.exists() else None
-        env = build_view_envelope(v, cfg, prev_env, api_key, now_jst)
+        env = build_view_envelope(v, cfg, prev_env, fred_api_key, jquants_api_key, now_jst)
         out_path.write_text(json.dumps(env, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
