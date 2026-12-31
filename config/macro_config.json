@@ -24,8 +24,8 @@
       "yahoo_series": {
         "g_cu": "HG=F",
         "g_au": "GC=F",
-        "g_vix": "%5EVIX",
-        "g_vix3m": "%5EVIX3M"
+        "g_vix": "^VIX",
+        "g_vix3m": "^VIX3M"
       },
       "cu_au_multiplier": 1000.0,
       "ref_metrics": [
@@ -42,21 +42,11 @@
         "j_jp10y": "IRLTLT01JPM156N"
       },
       "yahoo_series": {
-        "j_n225": "%5EN225",
-        "j_topix_etf": "1306.T"
-      },
-      "jquants_config": {
-        "enabled": true,
-        "lag_weeks": 12,
-        "request_sleep_sec": 1.2,
-        "max_retries": 3,
-        "topix_code": "",
-        "basket_codes": ["1306", "1321", "1540", "2510"]
-      },
-      "jquants_lagged_policy": {
-        "enabled": true,
-        "lag_weeks_min": 12,
-        "exclude_from_daily_score": true
+        "j_nt_n225_etf": "1321.T",
+        "j_nt_topix_etf": "1306.T",
+        "j_crash_eq": "1306.T",
+        "j_crash_gold": "1540.T",
+        "j_crash_defense": "7011.T"
       },
       "wti_jpy_stale_calendar_days": 3,
       "ref_metrics": []
