@@ -3,43 +3,21 @@
     "schema_version": "1.0.0-hybrid",
     "view": "jp",
     "as_of_date": "2026-12-30",
-    "generated_at": "2026-12-31T23:22:43+09:00",
+    "generated_at": "2026-12-31T23:31:42+09:00",
     "stale_keys": [
       "j_jp10y",
       "j_wti_jpy"
     ],
     "missing_keys": [
-      "j_co_crash_20d",
       "j_fut_gap"
     ],
-    "errors": [
-      {
-        "source": "JQUANTS:1321",
-        "code": "FETCH_WARN",
-        "message": "HTTP Error 429: "
-      },
-      {
-        "source": "JQUANTS:1540",
-        "code": "FETCH_WARN",
-        "message": "HTTP Error 429: "
-      },
-      {
-        "source": "JQUANTS:2510",
-        "code": "FETCH_WARN",
-        "message": "HTTP Error 429: "
-      },
-      {
-        "source": "JQUANTS:basket",
-        "code": "MISSING_DERIVED",
-        "message": "j_co_crash_20d inputs missing"
-      }
-    ]
+    "errors": []
   },
   "summary": {
-    "regime": "degraded",
-    "score": 55,
-    "propagation_breadth": 0.25,
-    "alert_level": "amber",
+    "regime": "normal",
+    "score": 87,
+    "propagation_breadth": 0.2,
+    "alert_level": "ok",
     "degraded": true
   },
   "metrics": [
@@ -91,9 +69,9 @@
       "id": "j_nt_ratio",
       "label": "NT倍率",
       "tier": 3,
-      "value": 145.62476202038164,
-      "chg_5d": -1.3755527689956466,
-      "z_60": -0.8507225557633175,
+      "value": 1.5182,
+      "chg_5d": -0.0132000000000001,
+      "z_60": 0.06319461052144386,
       "status": "ok",
       "as_of": "2026-12-30",
       "is_alert": false
@@ -113,11 +91,11 @@
       "id": "j_co_crash_20d",
       "label": "同時安カウンター(20d)",
       "tier": 4,
-      "value": null,
-      "chg_5d": null,
-      "z_60": null,
-      "status": "missing",
-      "as_of": null,
+      "value": 3.0,
+      "chg_5d": 1.0,
+      "z_60": -1.8752211654541018,
+      "status": "ok",
+      "as_of": "2026-12-30",
       "is_alert": false
     }
   ],
