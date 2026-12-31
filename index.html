@@ -1,1 +1,1084 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MacroGlobal v3 (Global / JP & Flow / Glossary)</title>
+  <style>
+    :root {
+      --bg: #0f141b;
+      --panel: #171f2a;
+      --panel-2: #1e2938;
+      --text: #e6edf5;
+      --muted: #9fb0c3;
+      --border: #2c3b4f;
+      --ok: #2ea043;
+      --amber: #d29922;
+      --bad: #f85149;
+      --info: #58a6ff;
+      --ref: #4b6b8a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 12px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #1f4e78;
+      color: var(--text);
+      border-color: #388bfd;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .b-ok { background: rgba(46,160,67,.16); color: #7ee787; border-color: rgba(46,160,67,.4); }
+    .b-amber { background: rgba(210,153,34,.18); color: #f2cc60; border-color: rgba(210,153,34,.45); }
+    .b-bad { background: rgba(248,81,73,.18); color: #ffa198; border-color: rgba(248,81,73,.45); }
+    .b-ref { background: rgba(88,166,255,.14); color: #9ec5ff; border-color: rgba(88,166,255,.35); }
+    .b-muted { background: rgba(159,176,195,.14); color: var(--muted); border-color: var(--border); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .metric {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .metric.alert, .metric.warn-card { border-color: var(--amber); }
+    .metric.ref-card { border-color: var(--ref); background: #192534; }
+    .metric .k { font-size: 12px; color: var(--muted); }
+    .metric .v { font-size: 18px; font-weight: 700; margin: 2px 0; }
+    .metric .sub { font-size: 12px; color: var(--muted); }
+    .mini-note {
+      margin-top: 5px;
+      font-size: 11px;
+      color: #b7c8db;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      align-items: center;
+    }
+    .g-link {
+      background: transparent;
+      border: none;
+      color: var(--info);
+      padding: 0;
+      font-size: 11px;
+      text-decoration: underline;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    h1, h2, h3 { margin: 0 0 8px; font-size: 16px; }
+    h2 { font-size: 14px; }
+    button, label.btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.primary { background: #1f4e78; border-color: #388bfd; }
+    input[type="url"], input[type="search"], select {
+      flex: 1 1 220px;
+      min-width: 0;
+      background: #0b0f14;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    input[type="url"] { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      margin-top: 8px;
+      background: #0b0f14;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+    details > summary { cursor: pointer; font-size: 13px; color: var(--info); }
+    .err { color: #ffa198; font-size: 13px; margin-top: 6px; }
+    .ok-msg { color: #7ee787; font-size: 13px; margin-top: 6px; }
+    .twist { border-left: 4px solid var(--bad); }
+    .corr-stale { border-left: 4px solid var(--amber); }
+    .corr-missing { border-left: 4px solid #637488; opacity: 0.9; }
+    .hidden { display: none; }
+    .glossary-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .glossary-context {
+      font-size: 11px;
+      color: #b7c8db;
+      background: #111822;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+    }
+    .glossary-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      scroll-margin-top: 16px;
+    }
+    .glossary-item.highlight { border-color: var(--info); box-shadow: 0 0 0 1px rgba(88,166,255,.45); }
+    .glossary-item summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .glossary-item summary::-webkit-details-marker { display: none; }
+    .glossary-meta { font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .glossary-body { margin-top: 8px; font-size: 13px; color: var(--text); display: grid; gap: 6px; }
+    .glossary-body p { margin: 0; color: var(--muted); }
+    .glossary-body strong.lbl { color: var(--text); }
+    .glossary-back-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(159, 176, 195, 0.25);
+    }
+    .g-back-btn {
+      background: #1f4e78;
+      border: 1px solid #388bfd;
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .quick-box {
+      background: #111822;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="card">
+      <div class="row">
+        <div>
+          <h1>MacroGlobal <span class="badge b-ref">v3</span></h1>
+          <div class="sub" style="font-size:12px;color:var(--muted);">疎結合・外枠共通/中身分離（Global / JP &amp; Flow / 用語集）</div>
+        </div>
+        <nav class="tabs" role="tablist" aria-label="表示切替">
+          <button class="tab-btn active" id="tabGlobal" type="button" role="tab" aria-selected="true">Global</button>
+          <button class="tab-btn" id="tabJp" type="button" role="tab" aria-selected="false">JP &amp; Flow</button>
+          <button class="tab-btn" id="tabGlossary" type="button" role="tab" aria-selected="false">用語集</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="viewDataPanel" class="wrap">
+      <section class="card" id="freshnessBand"></section>
+      <section class="card" id="summaryCard"></section>
+      <section class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <h2 id="analysisTitle" style="margin:0;"></h2>
+          <span class="sub" id="analysisSubNote" style="font-size:11px;color:var(--muted);"></span>
+        </div>
+        <div class="grid" id="analysisGrid"></div>
+      </section>
+      <section class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <h2 style="margin:0;">相関ねじれ（Δcorr 優先・欠損ガード）</h2>
+          <span class="sub" style="font-size:11px;color:var(--muted);">ΔN/A=算出不能(入力欠損/窓不足) ／ 緑=維持は有効数値のみ</span>
+        </div>
+        <div class="grid" id="corrGrid"></div>
+      </section>
+      <section class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <h2 id="metricsTitle" style="margin:0;"></h2>
+          <span class="sub" style="font-size:11px;color:var(--muted);">Z60=60日σ / 5d=5日差(※%ではない)</span>
+        </div>
+        <div class="grid" id="metricsGrid"></div>
+      </section>
+      <section class="card" id="refSection">
+        <div class="row" style="margin-bottom:8px;">
+          <h2 style="margin:0;">別枠参考（週次ラグ・判定除外）</h2>
+          <span class="sub" style="font-size:11px;color:var(--muted);">週次ref=日次判定除外</span>
+        </div>
+        <div class="grid" id="refGrid"></div>
+      </section>
+      <section class="card">
+        <details open>
+          <summary id="ioSummary">JSON手貼り / GitHub同期・GAS退避 / ファイル読込 / localStorage 退避</summary>
+          <div class="row" style="margin-top:8px; justify-content:flex-start;">
+            <input
+              type="url"
+              id="gasUrlInput"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="saveUrlBtn" type="button">URL保存</button>
+            <button id="clearUrlBtn" type="button">URL消去</button>
+          </div>
+          <div class="row" style="margin-top:8px; justify-content:flex-start;">
+            <button class="primary" id="syncGasBtn" type="button">同期(GitHub→GAS)</button>
+            <button class="primary" id="applyJsonBtn" type="button">手貼りJSONを適用</button>
+            <button id="formatJsonBtn" type="button">整形</button>
+            <button id="restoreLastBtn" type="button">直前有効JSON復元</button>
+            <button id="loadSampleBtn" type="button">内蔵サンプル戻し</button>
+            <button id="clearCacheBtn" type="button">キャッシュ消去</button>
+            <label class="btn">JSONファイル読込<input type="file" id="fileInput" accept=".json,application/json" hidden /></label>
+          </div>
+          <textarea id="jsonInput" spellcheck="false"></textarea>
+          <div class="err" id="ioMsg"></div>
+        </details>
+      </section>
+    </main>
+
+    <section class="card hidden" id="glossaryPanel" aria-label="用語集">
+      <div class="row" style="margin-bottom:8px;">
+        <h2 style="margin:0;">用語集（分析定義・表示パターン・閾値・単位・運用ガード）</h2>
+      </div>
+      <div class="glossary-nav">
+        <button class="primary" id="backToOriginBtn" type="button">← 元の画面へ戻る</button>
+        <button id="backGlobalBtn" type="button">Globalへ</button>
+        <button id="backJpBtn" type="button">JP &amp; Flowへ</button>
+      </div>
+      <div class="quick-box">
+        <strong>早見ルール:</strong> 閾値は固定の売買ルールではなく「警戒を始める目安（運用案）」です。<code>Z60</code> は σ 倍率、<code>5d</code> は元単位の5営業日差（どちらも % ではありません）。<code>missing</code> / <code>stale_ref</code> は異常アラートや閾値判定から切り分けて読みます。
+      </div>
+      <div class="row" style="margin-bottom:10px; justify-content:flex-start;">
+        <input type="search" id="glossarySearch" placeholder="用語・指標ID・閾値・パターンで検索..." />
+        <select id="glossaryCategory" aria-label="カテゴリ絞り込み">
+          <option value="all">全カテゴリ</option>
+          <option value="system">システム・鮮度・スコア</option>
+          <option value="unit">単位・表記ルール</option>
+          <option value="global_snap">Global 5分析スナップショット</option>
+          <option value="jp_snap">JP 波及・ギャップ・需給</option>
+          <option value="global_kpi">Global 主軸指標</option>
+          <option value="jp_kpi">JP 主軸指標</option>
+        </select>
+        <button id="expandAllGlossaryBtn" type="button">すべて展開</button>
+        <button id="collapseAllGlossaryBtn" type="button">すべて折りたたみ</button>
+      </div>
+      <div id="glossaryList"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const GAS_ENDPOINT_URL = "";
+      const GAS_URL_STORAGE_KEY = "macro_gas_endpoint_url_v1";
+      const STORAGE_KEYS = {
+        global: "macro_global_state_v1",
+        jp: "macro_jp_state_v1"
+      };
+      const TWIST_THRESHOLD = 0.35;
+      const ROUND_BOUNDARY_THRESHOLD = 0.345;
+
+      const SAMPLES = {
+        global: {
+          meta: {
+            schema_version: "1.0.0-hybrid",
+            view: "global",
+            as_of_date: "2026-12-18",
+            generated_at: "2026-12-20T21:30:00+09:00",
+            stale_keys: ["g_hy_oas"],
+            missing_keys: ["g_cu_au"],
+            errors: [{ source: "market", code: "MISSING_FEED", message: "g_cu_au returned null" }]
+          },
+          summary: { regime: "caution", score: 54, propagation_breadth: 0.5, alert_level: "amber", degraded: true },
+          metrics: [
+            { id: "g_us2y", label: "米2年金利", tier: 0, value: 4.32, chg_5d: 0.14, z_60: 1.2, status: "ok", as_of: "2026-12-18", is_alert: false },
+            { id: "g_us10y", label: "米10年金利", tier: 0, value: 4.48, chg_5d: 0.19, z_60: 1.65, status: "ok", as_of: "2026-12-18", is_alert: true },
+            { id: "g_us30y", label: "米30年金利", tier: 0, value: 4.71, chg_5d: 0.11, z_60: 0.9, status: "ok", as_of: "2026-12-18", is_alert: false },
+            { id: "g_tips10y", label: "米10年実質金利", tier: 0, value: 2.08, chg_5d: 0.22, z_60: 1.82, status: "ok", as_of: "2026-12-18", is_alert: true },
+            { id: "g_bei10y", label: "米期待インフレ", tier: 0, value: 2.40, chg_5d: -0.03, z_60: 0.4, status: "ok", as_of: "2026-12-18", is_alert: false },
+            { id: "g_curve_10_2", label: "10Y-2Y 傾き", tier: 0, value: 0.16, chg_5d: 0.05, z_60: 0.6, status: "ok", as_of: "2026-12-18", is_alert: false },
+            { id: "g_hy_oas", label: "HY債スプレッド", tier: 2, value: 3.42, chg_5d: 0.28, z_60: 1.55, status: "stale", as_of: "2026-12-15", is_alert: true },
+            { id: "g_cu_au", label: "銅/金レシオ", tier: 2, value: null, chg_5d: null, z_60: null, status: "missing", as_of: null, is_alert: false },
+            { id: "g_vix_ts", label: "VIX期間構造", tier: 2, value: -0.8, chg_5d: -1.4, z_60: 1.7, status: "ok", as_of: "2026-12-18", is_alert: true }
+          ],
+          correlations: [
+            { pair_id: "c_eq_bond", label: "株式 × 債券", corr_short: 0.38, corr_base: -0.25, delta_corr: 0.63, is_twist: true, status: "ok", reason: "ok", sample_size: { aligned: 60, short: 20, base: 60 }, windows: { short: 20, base: 60 } },
+            { pair_id: "c_tips_gold", label: "実質金利 × 金", corr_short: null, corr_base: null, delta_corr: null, is_twist: false, status: "missing", reason: "stub_missing", sample_size: { aligned: 0, short: 0, base: 0 }, windows: { short: 20, base: 60 } }
+          ],
+          ref_metrics: [
+            { id: "ref_net_liq", label: "ネット流動性(週次)", value: 5890, unit: "B", as_of: "2026-12-11", status: "stale_ref" }
+          ]
+        },
+        jp: {
+          meta: {
+            schema_version: "1.0.0-jp-hybrid",
+            view: "jp",
+            as_of_date: "2026-12-20",
+            generated_at: "2026-12-20T21:40:00+09:00",
+            stale_keys: ["j_fut_gap"],
+            missing_keys: [],
+            errors: [{ source: "futures", code: "PRE_OPEN_LAG", message: "夜間先物は寄り前確定待ち" }]
+          },
+          summary: { regime: "caution", score: 61, propagation_breadth: 0.6, alert_level: "amber", degraded: false },
+          metrics: [
+            { id: "j_usdjpy", label: "ドル円", tier: 1, value: 156.4, chg_5d: 1.8, z_60: 1.45, status: "ok", as_of: "2026-12-20", is_alert: false },
+            { id: "j_jp10y", label: "日本10年金利", tier: 1, value: 2.64, chg_5d: -0.03, z_60: null, status: "stale", as_of: "2026-11-01", is_alert: false },
+            { id: "j_rate_diff_10y", label: "日米10Y金利差", tier: 1, value: 3.38, chg_5d: 0.12, z_60: 0.9, status: "ok", as_of: "2026-12-20", is_alert: false },
+            { id: "j_wti_jpy", label: "円建て原油", tier: 2, value: 11420, chg_5d: 520, z_60: 1.68, status: "ok", as_of: "2026-12-20", is_alert: true },
+            { id: "j_nt_ratio", label: "NT倍率", tier: 3, value: 14.35, chg_5d: 0.18, z_60: 1.1, status: "ok", as_of: "2026-12-20", is_alert: false },
+            { id: "j_fut_gap", label: "夜間先物ギャップ(%)", tier: 4, value: -1.65, chg_5d: null, z_60: null, status: "stale", as_of: "2026-12-20", is_alert: true },
+            { id: "j_co_crash_20d", label: "同時安カウンター(20d)", tier: 4, value: 6, chg_5d: 2, z_60: null, status: "ok", as_of: "2026-12-20", is_alert: true }
+          ],
+          correlations: [
+            { pair_id: "c_usdjpy_eq", label: "ドル円 × 日本株", corr_short: null, corr_base: null, delta_corr: null, is_twist: false, status: "missing", reason: "stub_missing", sample_size: { aligned: 0, short: 0, base: 0 }, windows: { short: 20, base: 60 } },
+            { pair_id: "c_eq_bond", label: "日本株 × JGB先物", corr_short: null, corr_base: null, delta_corr: null, is_twist: false, status: "missing", reason: "stub_missing", sample_size: { aligned: 0, short: 0, base: 0 }, windows: { short: 20, base: 60 } }
+          ],
+          ref_metrics: []
+        }
+      };
+
+      const GLOSSARY_ITEMS = [
+        { id: "sys_breadth", category: "system", catLabel: "システム・鮮度・スコア", term: "波及一致率（propagation_breadth）", shortNote: "0-39%分断 / 40-69%遷移 / 70%+一致（欠損時は参考）", meaning: "欠損（null）を除いた評価対象のうち、ストレス／警戒条件が同時に点灯している割合。1つの指標のブレではなく、市場全体で「横並びの波及」が起きているかを測る。", patterns: "0〜39%（分断・個別材料）／40〜69%（遷移・波及途上）／70%以上（一致・強い地合い）", thresholds: "例：70%以上で順張り信頼度高（通常ロット100%）。40〜69%は遷移期として逆指値タイト化・分割利確。0〜39%は「強い追い風ではない（または警戒が横並びでない）」と見て、新規ロットを50%以下に抑制し、ブレイク追いやナンピンを控える。", rationale: "単発の指標ブレだけで売買するとダマシに遭いやすいため、複数指標の同時性で信頼度を補正する。", caveat: "missing_keys や stale_ref が多いときの 0% は「弱気確定」ではなく分母不完全の可能性が高い。金利・VIX・相関と併読する。" },
+        { id: "sys_status_rules", category: "system", catLabel: "システム・鮮度・スコア", term: "stale_keys / missing_keys / stale_ref / ゼロ埋め禁止", shortNote: "欠損あり=取得/未設定確認 ／ 週次ref=日次判定除外", meaning: "欠損を 0 埋めせず、ok / stale / missing / stale_ref を分離保持するデータ契約。取得障害や仕様ラグを「相場急変」と混同させないためのガード。", patterns: "ok（最新）／stale（遅延・月次ラグ含む）／missing（未取得・未設定）／stale_ref（週次別枠）", thresholds: "例：missing_keys に j_fut_gap があるときは DEGRADED でも「相場崩壊」と即断せずロット維持〜70%。stale_keys に j_jp10y だけが入る場合は月次仕様ラグを疑い、取引停止は行わず as_of の更新周期を確認する。", rationale: "欠損を 0 埋めすると急落・急騰の誤シグナルが発生し、自動・半自動の判定が破綻するため。", caveat: "祝日・市場休場・時差による遅延も stale になる。as_of 日付と errorCount を必ず確認する。" },
+        { id: "sys_stub_slots", category: "system", catLabel: "システム・鮮度・スコア", term: "スタブ枠（stub / feed_not_configured）", shortNote: "未実装の受け皿（存在自体は不具合ではない）", meaning: "将来接続用の枠や未設定フィードの受け皿。パイプライン全体を欠損で落とさないための安全装置であり、存在自体はバグではない。", patterns: "status: missing / reason: stub_missing または feed_not_configured", thresholds: "例：対象ペアが未計測・未接続のときは、相関ヘッジ前提の建玉を膨らませず、既存ルール（価格・VWAP・出来高・ボラ）のみでロットを通常の50〜70%に抑える。", rationale: "未接続枠を理由にアプリ全体が停止するのを防ぎ、段階的な実データ接続を可能にするため。", caveat: "DEGRADED 表示が出たとき、相場悪化なのか未接続枠が残っているだけなのかを切り分ける。" },
+        { id: "unit_z60_rule", category: "unit", catLabel: "単位・表記ルール", term: "Z60（60日基準の偏り・％ではない）", shortNote: "σ倍率（%ではない）：|Z|<1平常 / 1-1.99警戒 / 2+極端", meaning: "直近値が過去60日平均から何σ（標準偏差）離れているかを示す相対偏り。水準が切り上がっても「今の相場における珍しさ」を測れる。", patterns: "|Z60|<1 平常 ／ 1〜1.99 注意・警戒 ／ 2.0以上 極端（反転・波及リスク）", thresholds: "例：ドル円 Z60=1.85 なら過熱圏として新規追随を控え、ロットを70%以下に抑制または利確前倒し。|Z60|>=2.0 では逆張り・急反落を警戒し、逆指値を建値方向へ引き上げる。", rationale: "金利や為替のレジームが変わった際、固定値よりも Z スコアの方が誤判定を減らせるため。", caveat: "% 表記ではない。またサンプル数が少ない月次系列（j_jp10y 等）では N/A (null) になりやすい。" },
+        { id: "unit_d5_rule", category: "unit", catLabel: "単位・表記ルール", term: "5d（chg_5d：5営業日差分・％ではない）", shortNote: "元単位の5日差（変化率%ではない）", meaning: "直近値 − 5営業日前の絶対変化量。直近1週間の「進行方向」と「加速・減速」を捉える。", patterns: "金利=%pt差 ／ 為替・原油=円差 ／ 同時安=日数差", thresholds: "例：米10年金利が 4.30→4.49（5d=+0.19）で前週 +0.05 なら加速→株のグロース比率やロットを抑制。Z60 が高くても 5d がマイナスなら一服・巻き戻し初期として分割利確を優先。", rationale: "金利差やレシオ、カウンター日数では、比率よりも元単位の差分の方が直感的に判断しやすいため。", caveat: "銅/金（1000倍表示）などは表示単位上の差に注意。5d だけで水準の危険度は決めない。" },
+        { id: "unit_corr_twist_rule", category: "unit", catLabel: "単位・表記ルール", term: "相関ねじれ（Δcorr / 境界 / 算出不能 / 未計測）", shortNote: "|Δ|>=0.35ねじれ / 0.345+境界 ／ 欠損は緑「維持」禁止", meaning: "短期相関（20日）と基準相関（60日）の差。丸め表示による見落としを防ぐため、0.345〜0.35 付近も境界として切り分ける。", patterns: "ねじれ（|Δ|>=0.35）／境界(0.35)（0.345+丸め）／要確認(遅延)／算出不能／未計測／維持", thresholds: "例：Δ=+0.63（ねじれ）ならヘッジ崩れを疑いロットを50〜70%に抑制・利確前倒し。日本株×JGB先物 Δ=+0.35（実測0.3462の境界）なら新規追加は見送り、既存建玉の上限を据え置く。", rationale: "「株安なら債券高」といった分散前提が崩れる局面を早期に検知し、二重損失を防ぐため。", caveat: "未計測・算出不能・境界を緑の「維持」と誤読しない。" },
+        { id: "snap_g_rate_fire", category: "global_snap", catLabel: "Global 5分析スナップショット", term: "① 金利発火", shortNote: "TIPS Z vs BEI Z（上昇/低下の符号付き）", meaning: "金利変動の主因が「実質金利（景気・金融引き締め）」か「期待インフレ」かを判定する。", patterns: "実質金利上昇主導 ／ 期待インフレ低下主導 ／ 判定保留(欠損)", thresholds: "例：TIPS Z > BEI Z かつ |Z|>=1.0 で株のバリュエーション逆風→レバレッジ・高PER株のロットを50〜70%に抑制。BEI Z が急伸するならインフレ再燃を疑い、利確を前倒しして逆指値を引き上げる。", rationale: "同じ金利上昇でも、原因によって株式・金・債券の反応が逆転するため。", caveat: "欠損時は判定保留とし、金利発火を根拠にした強気エントリーは見送る。" },
+        { id: "snap_g_curve", category: "global_snap", catLabel: "Global 5分析スナップショット", term: "② カーブ形状", shortNote: "0近辺=フラット近接 / マイナス=逆イールド警戒", meaning: "10Y-2Y と 30Y-10Y の傾きから、イールドカーブの歪みや景気サイクルの転換点を見る。", patterns: "順イールド ／ フラット近接（10-2 < 0.25）／逆イールド圏（10-2 < 0）／N/A", thresholds: "例：10-2 が 0 近辺やマイナス転落なら、中長期の保有ロットを抑え、指数ブレイクの追いかけ買いを控える。急低下時は景気減速・利下げ織り込みを警戒し、利確を早める。", rationale: "短期・長期金利のねじれは、信用収縮やリセッション入りの前兆になりやすいため。", caveat: "「ブル・スティープ（短期急落）」か「ベア・スティープ（長期急騰）」かで意味が変わる。" },
+        { id: "snap_g_hidden_risk", category: "global_snap", catLabel: "Global 5分析スナップショット", term: "③ 隠れリスクオフ", shortNote: "2/3以上で内部悪化警戒（HY・銅金・VIX構造）", meaning: "HY債スプレッド・銅/金レシオ・VIX期間構造の3警戒条件の点灯数。指数が堅調でも内部のほころびを拾う。", patterns: "点灯 0/3 〜 3/3 ／ 警戒/欠損あり", thresholds: "例：2/3 以上点灯なら新規ロットを半分以下に落とし、含み益の利確前倒し・逆指値引き上げを実施。1/3 でも欠損がある場合は分母不完全として過信せず、打診止まりにする。", rationale: "主要株価指数の終値だけを見ていると、クレジットやボラの悪化に気づくのが遅れるため。", caveat: "missing があるときは「点灯数」だけでなく対象系列の欠損有無を併せて確認する。" },
+        { id: "snap_g_corr_twist", category: "global_snap", catLabel: "Global 5分析スナップショット", term: "④ 相関ねじれ（スナップショット）", shortNote: "|Δ|>=0.35で分散・ヘッジ注意", meaning: "Global 側の相関ペアにおける「ねじれ・境界・算出不能・未計測」の集約表示。", patterns: "ねじれ X件 ／ 境界 X件 ／ 算出不能・未計測 X件 ／ 維持", thresholds: "例：ねじれ 1件以上なら分散効果が落ちていると見て、エントリー縮小・利確前倒し・ヘッジ比率の見直しを行う。境界のみなら追加建玉を止めて様子見し、既存ポジションの逆指値を守る。", rationale: "ポートフォリオ全体の相関が急変した際、想定外のドローダウンを素早く抑えるため。", caveat: "未計測が多いときは「ねじれ 0件＝安全」と過信しない。" },
+        { id: "snap_g_liq_bias", category: "global_snap", catLabel: "Global 5分析スナップショット", term: "⑤ 流動性バイアス", shortNote: "週次ラグ補助（日次スコアとは別枠）", meaning: "週次更新のネット流動性を参照する中期背景枠。日次の短期スコアやアラートとは切り離して読む。", patterns: "REGIME / 週次:stale_ref", thresholds: "例：中期流動性が縮小トレンドのときに日次だけ反発しているなら、短期回転（利確早め・ロット50〜70%）に徹する。拡大基調なら押し目拾いの許容度を上げ、保有期間をやや長めに取る。", rationale: "週次改定ラグを持つ流動性指標を日次異常と混ぜると、誤った警戒や楽観が生じるため。", caveat: "stale_ref はシステム障害ではなく週次ラグの仕様。短期反発を過大評価しない。" },
+        { id: "snap_jp_gap", category: "jp_snap", catLabel: "JP 波及・ギャップ・需給", term: "寄り前ギャップ（JPスナップショット）", shortNote: "|gap|>=1.5%で大ギャップ警戒", meaning: "夜間先物ギャップの乖離度。寄り付き直後のボラティリティやダマシリスクを測る。", patterns: "通常（|gap|<1.5%）／ 大ギャップ（|gap|>=1.5%）／ N/A", thresholds: "例：ギャップ -1.8% なら寄り付き成行の逆張り・飛び乗りを控え、初値の定着を確認してから通常の半値以下で打診。プラス側でも大ギャップは利確優先・逆指値浅め。", rationale: "海外ショックや先物主導の窓開け直後は、スプレッド拡大と往復ビンタが起きやすいため。", caveat: "未連携・時間帯によっては missing / stale になる。" },
+        { id: "snap_jp_co_crash", category: "jp_snap", catLabel: "JP 波及・ギャップ・需給", term: "同時安カウンター（20日）", shortNote: "0-3低位 / 4-6注意 / 7-8+警戒・高ストレス", meaning: "直近20営業日のうち、同時安（株とディフェンシブ／金などの同時下落）が起きた累積日数。", patterns: "低位（0-3日）／ 注意・警戒（4-6日）／ 高ストレス（7-8日以上）", thresholds: "例：5日以上なら新規ロットを50〜70%に抑制し、ナンピン禁止。7〜8日以上ならキャッシュ比率を高め、保有中のポジションは逆指値を厳格化（建値〜直近安値割れ即撤退）する。", rationale: "「逃げ場がない同時安」が増えると、分散投資が機能しなくなるため。", caveat: "5d（直近5日での増加日数）も併読し、急増中か落ち着きつつあるかを確認する。" },
+        { id: "snap_jp_wti", category: "jp_snap", catLabel: "JP 波及・ギャップ・需給", term: "円建て原油圧力", shortNote: "Z60>=1.5でコスト増警戒", meaning: "為替を加味した円換算原油のコスト圧。日本企業のマージンやインフレ波及を見る。", patterns: "許容圏（Z60<1.5）／ コスト増警戒（Z60>=1.5）", thresholds: "例：Z60>=1.5 かつ 5d 上昇中なら、空運・小売・化学などコスト逆風セクターのロットを縮小し、利確を前倒し。資源・エネルギー側の偏りも過度に大きくしない。", rationale: "ドル建て原油が落ち着いていても、円安が進むと国内の体感コストは急上昇するため。", caveat: "ドル円水準・5d 変化とセットで読み、単発のスパイクか継続かを見極める。" },
+        { id: "snap_jp_fx_twist", category: "jp_snap", catLabel: "JP 波及・ギャップ・需給", term: "為替主導・ねじれ", shortNote: "ドル円×日本株の前提崩れ検知", meaning: "ドル円と日本株の相関構造。「円安＝日本株高」という定番前提が崩れていないかを点検する。", patterns: "連動圏 ／ 境界(0.35) ／ 円安×株 前提崩れ（ねじれ）／ 未計測", thresholds: "例：ねじれ時は「円安だから日本株も上がるはず」という外需追随エントリーを見送り、ロットを抑制して内需・個別材料へ軸足を移す。境界(0.35)では追いかけ買いを控えて押し目待ちに徹する。", rationale: "介入警戒・金利急変・海外フローの変化が起きると、従来の為替連動が外れるため。", caveat: "未計測時は「連動確定」と読まない。" },
+        { id: "kpi_g_us2y", category: "global_kpi", catLabel: "Global 主軸指標", term: "米2年金利（g_us2y）", shortNote: "短期政策金利の感応度", meaning: "FRB の政策金利見通しを最も敏感に映す指標。", patterns: "|Z60|<1.5 平常 ／ |Z60|>=1.5 政策再 pricing 警戒", thresholds: "例：Z60>=1.5 かつ 5d 上昇ならグロース・高PER株のロットを50〜70%に抑制。5d 急変時は金利発火（①）とセットで確認し、イベント前の持ち越しを減らす。", rationale: "10Y-2Y 傾きの基準であり、短期金融環境の転換を映すため。", caveat: "5d は %pt 差。" },
+        { id: "kpi_g_us10y", category: "global_kpi", catLabel: "Global 主軸指標", term: "米10年金利（g_us10y）", shortNote: "グローバル基準金利", meaning: "世界中の資産割引率・住宅ローン・社債利回りの基準となる長期金利。", patterns: "|Z60|<1.5 平常 ／ |Z60|>=1.5 警戒", thresholds: "例：Z60>=1.5 で急騰しているときは、株式・REIT の新規ロットを抑え、含み益の分割利確を前倒し。TIPS/BEI の内訳も必ず確認する。", rationale: "グローバルマクロの coreIds の1つとして、リスク資産全体の許容度を測るため。", caveat: "5d は %pt 差。" },
+        { id: "kpi_g_us30y", category: "global_kpi", catLabel: "Global 主軸指標", term: "米30年金利（g_us30y）", shortNote: "高金利圧・財政/需給", meaning: "超長期米国債利回り。財政赤字・国債需給・長期インフレ懸念が反映されやすい。", patterns: "4.0%以下 緩和寄り ／ 5.0%超 高圧", thresholds: "例：Z60>=+1.5 かつ 5d>0 なら長期債・金利敏感株のポジションを縮小。需給悪化による急伸時は逆指値を浅めに設定し、深追いしない。", rationale: "10年だけでなく超長期の需給ストレスを把握するため。", caveat: "5d は %pt 差。" },
+        { id: "kpi_g_tips10y", category: "global_kpi", catLabel: "Global 主軸指標", term: "米10年実質金利（g_tips10y）", shortNote: "株バリュエーション圧", meaning: "名目金利から期待インフレを差し引いた実質金利。リスク資産への引き締め圧力を測る。", patterns: "2.0%超 引き締め ／ 2.5%超 強い逆風", thresholds: "例：Z60>=+1.0（特に 5d プラス）なら、高バリュエーション株・金の戻りを過信せずロットを抑制。2.5%超では防御重視で利確を早める。", rationale: "実質金利の上昇は、株式の割引率上昇と流動性吸収に直結するため。", caveat: "BEI（期待インフレ）と並べて主因を確認する。" },
+        { id: "kpi_g_bei10y", category: "global_kpi", catLabel: "Global 主軸指標", term: "米期待インフレ（g_bei10y）", shortNote: "再燃・アンカー逸脱警戒", meaning: "市場が織り込む10年先の期待インフレ率。", patterns: "2.0〜2.5% 圏 ／ 3.0% 近辺警戒", thresholds: "例：BEI Z > TIPS Z で上伸しているときは、インフレ再燃によるタカ派警戒を強め、長期債の買い増しや過度なレバレッジ（ロット増）を控える。", rationale: "インフレ期待のアンカーが外れると、金融緩和の余地が狭まるため。", caveat: "急伸時は原油・賃金データと合わせて再燃か一時的かを判断する。" },
+        { id: "kpi_g_curve_10_2", category: "global_kpi", catLabel: "Global 主軸指標", term: "10Y-2Y 傾き（g_curve_10_2）", shortNote: "景気減速・逆イールド警戒", meaning: "米10年金利 − 米2年金利。イールドカーブの傾き。", patterns: "0.00付近 フラット ／ <0 逆イールド ／ 急低下", thresholds: "例：マイナス転落や 5d での急低下が続くときは、景気後退リスクを織り込み、順張りロットを50〜70%に縮小してディフェンシブ寄りに調整。", rationale: "金融引き締めの累積効果や景気サイクルの転換を捉えるため。", caveat: "ブル・スティープかベア・スティープかの区別を忘れない。" },
+        { id: "kpi_g_hy_oas", category: "global_kpi", catLabel: "Global 主軸指標", term: "HY債スプレッド（g_hy_oas）", shortNote: "信用悪化・ストレス警戒", meaning: "ハイイールド社債の国債に対する上乗せ金利。企業の資金繰り・信用リスクを映す。", patterns: "3〜4% 平常〜注意 ／ 5%超 ストレス", thresholds: "例：Z60>=+1.5 かつ 5d 拡大なら、株式の信用収縮リスクを警戒してロットを半分以下に抑制し、利確を前倒し・逆指値を引き上げる。", rationale: "株価指数よりも先にクレジット市場が変調をきたすケースが多いため。", caveat: "更新ラグで stale になることがある。" },
+        { id: "kpi_g_cu_au", category: "global_kpi", catLabel: "Global 主軸指標", term: "銅/金レシオ（g_cu_au・1000倍表示前提）", shortNote: "実需・景気敏感（推移重視）", meaning: "景気敏感の銅と安全資産の金の比率。実需の強弱とリスク選好の傾きを見る。", patterns: "1000倍表示後は 1.50 前後が目安 ／ 低下基調は景気減速示唆", thresholds: "例：Z60<=-1.0 かつ 5d<0 なら実需軟調と見て、景気敏感株の追随買いを控えロットを抑制。反発時は 5d の符号転換を確認する。", rationale: "金融相場か実需伴う相場かを補助的に判別するため。", caveat: "未取得時は missing。表示倍率（1000倍前提）のズレに注意。" },
+        { id: "kpi_g_vix_ts", category: "global_kpi", catLabel: "Global 主軸指標", term: "VIX期間構造（g_vix_ts）", shortNote: "短期恐怖・逆転警戒", meaning: "ボラティリティの期近・期先バランス。短期ヘッジ需要の急増を検知する。", patterns: "落ち着き ／ 逆転・急伸警戒（Z60>=+1.5）", thresholds: "例：Z60>=+1.5 や 5d 急伸時は、イベント前後の急変動に備えてロットを50〜70%に縮小し、逆指値をタイトにする。", rationale: "スポットの VIX だけでなく期間構造の歪みで恐怖の質を測るため。", caveat: "定義（比率か差か、符号の向き）の反転に注意。" },
+        { id: "kpi_ref_net_liq", category: "global_kpi", catLabel: "Global 主軸指標", term: "ネット流動性（ref_net_liq・週次別枠）", shortNote: "週次ラグ補助（日次判定除外）", meaning: "中央銀行バランスシート等をベースにした流動性の参考指標。日次スコアからは除外。", patterns: "stale_ref（週次ラグ）", thresholds: "例：日次判定には使わず、数週間〜数ヶ月の「追い風／向かい風」確認に限定。縮小傾向時は深追いせず利確優先・ロット控えめ、拡大傾向時は押し目拾いを許容。", rationale: "週次公表ラグを日次アラートに混ぜて誤作動を防ぐため。", caveat: "基準日（as_of）を確認し、短期売買の直接トリガーにしない。" },
+        { id: "kpi_j_jp10y", category: "jp_kpi", catLabel: "JP 主軸指標", term: "日本10年金利（j_jp10y・月次ラグ注意）", shortNote: "国内長期金利（FRED月次・stale出やすい）", meaning: "日本の10年国債利回り水準（FRED IRLTLT01JPM156N）。日米金利差や国内債券環境の確認に使う。", patterns: "ok ／ stale（月次更新ラグ）", thresholds: "例：stale が出ても月次ラグの範囲なら即座に取引停止はせず、j_rate_diff_10y や 2510.T（JGB先物）の動きを優先。急上昇が続く場合は国内金利敏感株（REIT・高配当・住宅等）のロットを抑制。", rationale: "国内金利の推移と meta.stale_keys の整合を可視化するため。", caveat: "月次系列のためサンプル数が少なく、Z60 が N/A (null) になりやすい。" },
+        { id: "kpi_j_rate_diff_10y", category: "jp_kpi", catLabel: "JP 主軸指標", term: "日米10Y金利差（j_rate_diff_10y）", shortNote: "円安/巻き戻し圧", meaning: "米10年金利と日本10年金利の差。為替の基準軸として使う。", patterns: "拡大＝円安圧 ／ 縮小＝円高・巻き戻し圧", thresholds: "例：急縮小＋5d マイナスならキャリー巻き戻しによる日本株安を警戒し、外需株のロットを50〜70%に縮小・利確前倒し。", rationale: "為替トレンドの持続性を金利差の方向から裏付けるため。", caveat: "乖離時は介入や実需フローの影響を疑う。" },
+        { id: "kpi_j_usdjpy", category: "jp_kpi", catLabel: "JP 主軸指標", term: "ドル円（j_usdjpy）", shortNote: "介入・フロー・乖離注意", meaning: "ドル円水準。日本株の需給・セクターローテーション・介入警戒に直結する。", patterns: "|Z60|<1.5 平常 ／ |Z60|>=1.5 警戒（160円台などの節目も注意）", thresholds: "例：Z60=1.85 のように過熱圏なら、円安前提の追随買いを控えロットを抑制。急落（5d マイナス拡大）時は逆指値を即点検し、外需の持ち越しを減らす。", rationale: "JP 側の coreIds の1つとして、為替ショックの波及を監視するため。", caveat: "5d は円差。金利差との乖離が大きいときはフロー主導を疑う。" },
+        { id: "kpi_j_wti_jpy", category: "jp_kpi", catLabel: "JP 主軸指標", term: "円建て原油（j_wti_jpy）", shortNote: "コストプッシュ圧", meaning: "為替を加味した円換算原油価格。国内の仕入れコスト・インフレ圧力を測る。", patterns: "許容圏（Z60<1.5）／ コスト増警戒（Z60>=1.5）", thresholds: "例：Z60>=1.5 なら、燃料コスト増が重荷になる業種（空運・陸運・化学・食品等）のロットを抑え、保有中のポジションは利確ラインを引き上げる。", rationale: "為替込みの国内コスト圧を定量化するため。", caveat: "5d は円差。ドル円・WTI 原油のどちらが主因かも確認する。" },
+        { id: "kpi_j_nt_ratio", category: "jp_kpi", catLabel: "JP 主軸指標", term: "NT倍率（j_nt_ratio）", shortNote: "大型偏重/広範買い", meaning: "日経平均 ÷ TOPIX の相対強弱。指数上昇の「幅（広さ）」を確認する。", patterns: "上昇＝大型・値がさ主導 ／ 低下＝TOPIX・広範買い", thresholds: "例：|Z60|>=1.5 で極端に大型偏重しているときは、指数全体の強さを過信せず、個別銘柄の流動性・ロットを絞る。低下基調では中小型・内需の逆指値管理を徹底。", rationale: "一部の値がさ株だけで指数が押し上げられていないかを見分けるため。", caveat: "5d は比率差。" },
+        { id: "kpi_j_fut_gap", category: "jp_kpi", catLabel: "JP 主軸指標", term: "夜間先物ギャップ（j_fut_gap）", shortNote: "寄り前乖離・ラグ注意", meaning: "夜間先物ギャップ（%）。寄り付き前の需給ショックや未接続状態を映す。", patterns: "ok ／ stale ／ missing", thresholds: "例：|gap|>=1.5% なら寄り付き直後のロットを50%以下に抑制。missing 時は未設定枠として扱い、単独でパニック売りをしない。", rationale: "海外市場の変動が日本株の寄り付きに与える衝撃を把握するため。", caveat: "時間帯やフィード設定で stale / missing になる。" },
+        { id="kpi_j_co_crash_20d", category: "jp_kpi", catLabel: "JP 主軸指標", term: "同時安カウンター（j_co_crash_20d）", shortNote: "分散不全日数（累積）", meaning: "直近20営業日の同時安累積日数。市場全体のストレス蓄積度を見る。", patterns: "0-3 低位 ／ 4-6 注意 ／ 7-8+ 警戒・高ストレス", thresholds: "例：5日以上でロット抑制・新規慎重、7〜8日以上ならキャッシュ比率引き上げ・逆指値厳格化（建値〜直近安値割れ即撤退）。", rationale: "単日の下落ではなく、20日間の累積で分散不全の深さを測るため。", caveat: "5d は日数差。整数表示で読む。" }
+      ];
+
+      const METRIC_GLOSSARY_MAP = {
+        g_us2y: "kpi_g_us2y",
+        g_us10y: "kpi_g_us10y",
+        g_us30y: "kpi_g_us30y",
+        g_tips10y: "kpi_g_tips10y",
+        g_bei10y: "kpi_g_bei10y",
+        g_curve_10_2: "kpi_g_curve_10_2",
+        g_hy_oas: "kpi_g_hy_oas",
+        g_cu_au: "kpi_g_cu_au",
+        g_vix_ts: "kpi_g_vix_ts",
+        j_jp10y: "kpi_j_jp10y",
+        j_rate_diff_10y: "kpi_j_rate_diff_10y",
+        j_usdjpy: "kpi_j_usdjpy",
+        j_wti_jpy: "kpi_j_wti_jpy",
+        j_nt_ratio: "kpi_j_nt_ratio",
+        j_fut_gap: "kpi_j_fut_gap",
+        j_co_crash_20d: "kpi_j_co_crash_20d"
+      };
+
+      const glossaryById = Object.fromEntries(GLOSSARY_ITEMS.map(item => [item.id, item]));
+
+      let activeTab = "global";
+      let lastDataTab = "global";
+      let glossaryFocusId = null;
+      const scrollPositions = { global: 0, jp: 0 };
+      const states = { global: SAMPLES.global, jp: SAMPLES.jp };
+
+      const isFiniteNum = (v) => typeof v === "number" && Number.isFinite(v);
+      const fmtNum = (v, digits = 2) => (isFiniteNum(v) ? v.toFixed(digits) : "N/A (null)");
+      const badgeCls = (s) => s === "ok" ? "b-ok" : (s === "stale" || s === "amber") ? "b-amber" : (s === "stale_ref") ? "b-ref" : (s === "missing" || s === "red") ? "b-bad" : "b-muted";
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+      function classifyCorr(c) {
+        const hasShort = isFiniteNum(c.corr_short);
+        const hasBase = isFiniteNum(c.corr_base);
+        const hasDelta = isFiniteNum(c.delta_corr);
+        const complete = hasShort && hasBase && hasDelta;
+        const reason = c.reason || (complete ? "ok" : "insufficient_overlap");
+
+        if (complete && c.status !== "missing") {
+          const absDelta = Math.abs(c.delta_corr);
+          const isTwist = Boolean(c.is_twist) || absDelta >= TWIST_THRESHOLD;
+          if (isTwist) {
+            return { state: "twist", rank: 0, badge: "ねじれ", badgeCls: "b-bad", cardCls: "twist", note: `|Δ|>=${TWIST_THRESHOLD}（要警戒）` };
+          }
+          if (absDelta >= ROUND_BOUNDARY_THRESHOLD) {
+            return { state: "borderline", rank: 1, badge: "境界(0.35)", badgeCls: "b-amber", cardCls: "corr-stale", note: `丸め境界(${ROUND_BOUNDARY_THRESHOLD}+): 要確認` };
+          }
+          if (c.status === "stale" || reason === "stale_input") {
+            return { state: "stale_calc", rank: 1, badge: "要確認(遅延)", badgeCls: "b-amber", cardCls: "corr-stale", note: "入力系列に遅延あり" };
+          }
+          return { state: "ok", rank: 2, badge: "維持", badgeCls: "b-ok", cardCls: "", note: `|Δ|<${TWIST_THRESHOLD}（有効計測）` };
+        }
+
+        if (reason === "stub_missing" || (!hasShort && !hasBase && !hasDelta && c.status === "missing")) {
+          return { state: "missing_calc", rank: 3, badge: "未計測", badgeCls: "b-muted", cardCls: "corr-missing", note: "スタブ/未接続（維持と誤読禁止）" };
+        }
+
+        return { state: "stale_calc", rank: 1, badge: "算出不能", badgeCls: "b-amber", cardCls: "corr-stale", note: `理由: ${reason}` };
+      }
+
+      const EndpointMod = {
+        normalize(raw) {
+          const s = String(raw || "").trim();
+          if (!s) return "";
+          try {
+            const u = new URL(s);
+            if (u.protocol !== "https:") return "";
+            u.searchParams.delete("view");
+            return u.toString().replace(/\?$/, "");
+          } catch {
+            return "";
+          }
+        },
+        load() {
+          try {
+            return this.normalize(localStorage.getItem(GAS_URL_STORAGE_KEY) || "") || this.normalize(GAS_ENDPOINT_URL);
+          } catch {
+            return this.normalize(GAS_ENDPOINT_URL);
+          }
+        },
+        save(raw) {
+          const norm = this.normalize(raw);
+          if (!norm) return { ok: false, url: "" };
+          try { localStorage.setItem(GAS_URL_STORAGE_KEY, norm); } catch {}
+          return { ok: true, url: norm };
+        },
+        clear() {
+          try { localStorage.removeItem(GAS_URL_STORAGE_KEY); } catch {}
+        }
+      };
+
+      const EnvelopeMod = {
+        validate(raw, expectedView) {
+          if (!raw || typeof raw !== "object") return { ok: false, reason: "JSONルートがオブジェクトではありません" };
+          const meta = raw.meta || {};
+          if (meta.view && meta.view !== expectedView) {
+            return { ok: false, reason: `view "${meta.view}" は ${expectedView.toUpperCase()} タブ用ではありません` };
+          }
+          const correlations = (Array.isArray(raw.correlations) ? raw.correlations : []).map(c => {
+            const corrShort = isFiniteNum(c?.corr_short) ? c.corr_short : null;
+            const corrBase = isFiniteNum(c?.corr_base) ? c.corr_base : null;
+            const deltaCorr = isFiniteNum(c?.delta_corr)
+              ? c.delta_corr
+              : (corrShort !== null && corrBase !== null ? corrShort - corrBase : null);
+            const complete = corrShort !== null && corrBase !== null && deltaCorr !== null;
+            const status = c?.status || (complete ? "ok" : "missing");
+            const isTwist = complete && status !== "missing" ? Boolean(c?.is_twist) : false;
+            return {
+              pair_id: String(c?.pair_id || ""),
+              label: String(c?.label || c?.pair_id || "pair"),
+              scope: String(c?.scope || "individual"),
+              corr_short: corrShort,
+              corr_base: corrBase,
+              delta_corr: deltaCorr,
+              is_twist: isTwist,
+              status,
+              reason: String(c?.reason || (complete ? "ok" : "insufficient_overlap")),
+              sample_size: c?.sample_size && typeof c.sample_size === "object" ? c.sample_size : null,
+              windows: c?.windows && typeof c.windows === "object" ? c.windows : null
+            };
+          });
+
+          return {
+            ok: true,
+            data: {
+              meta: {
+                schema_version: String(meta.schema_version || "unknown"),
+                view: expectedView,
+                as_of_date: meta.as_of_date || "-",
+                generated_at: meta.generated_at || "-",
+                stale_keys: Array.isArray(meta.stale_keys) ? meta.stale_keys : [],
+                missing_keys: Array.isArray(meta.missing_keys) ? meta.missing_keys : [],
+                errors: Array.isArray(meta.errors) ? meta.errors : []
+              },
+              summary: {
+                regime: raw.summary?.regime || "degraded",
+                score: isFiniteNum(raw.summary?.score) ? raw.summary.score : null,
+                propagation_breadth: isFiniteNum(raw.summary?.propagation_breadth) ? raw.summary.propagation_breadth : null,
+                alert_level: raw.summary?.alert_level || "amber",
+                degraded: Boolean(raw.summary?.degraded)
+              },
+              metrics: Array.isArray(raw.metrics) ? raw.metrics : [],
+              correlations,
+              ref_metrics: Array.isArray(raw.ref_metrics) ? raw.ref_metrics : []
+            }
+          };
+        }
+      };
+
+      const StorageMod = {
+        load(view) {
+          const key = STORAGE_KEYS[view];
+          if (!key) return null;
+          try {
+            const txt = localStorage.getItem(key);
+            if (!txt) return null;
+            const res = EnvelopeMod.validate(JSON.parse(txt), view);
+            return res.ok ? res.data : null;
+          } catch { return null; }
+        },
+        save(view, data) {
+          const key = STORAGE_KEYS[view];
+          if (!key) return;
+          try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
+        },
+        clear(view) {
+          const key = STORAGE_KEYS[view];
+          if (!key) return;
+          try { localStorage.removeItem(key); } catch {}
+        }
+      };
+
+      const formatDriverLabel = (name, zVal) => {
+        if (!isFiniteNum(zVal) || Math.abs(zVal) < 0.05) return name;
+        const dir = zVal > 0 ? "上昇主導" : "低下主導";
+        return `${name.replace(/主導$/, "")}${dir}`;
+      };
+
+      const GlobalAnalysisMod = {
+        title: "5分析スナップショット（原因・波及・ブレーキ）",
+        build(state) {
+          const byId = Object.fromEntries((state.metrics || []).map(m => [m.id, m]));
+          const z = (id) => (isFiniteNum(byId[id]?.z_60) ? byId[id].z_60 : null);
+          const st = (id) => byId[id]?.status || "missing";
+
+          const tipsZ = z("g_tips10y"), beiZ = z("g_bei10y"), y2Z = z("g_us2y"), y10Z = z("g_us10y");
+          let rateDriver = "判定保留(欠損)";
+          const candidates = [
+            ["実質金利主導", tipsZ],
+            ["期待インフレ主導", beiZ],
+            ["短期政策主導", y2Z],
+            ["長期基準主導", y10Z]
+          ].filter(([, v]) => v !== null);
+          if (candidates.length) {
+            candidates.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+            rateDriver = formatDriverLabel(candidates[0][0], candidates[0][1]);
+          }
+
+          const slope10_2 = isFiniteNum(byId["g_curve_10_2"]?.value) ? byId["g_curve_10_2"].value : null;
+          const y30 = isFiniteNum(byId["g_us30y"]?.value) ? byId["g_us30y"].value : null;
+          const y10 = isFiniteNum(byId["g_us10y"]?.value) ? byId["g_us10y"].value : null;
+          const slope30_10 = (y30 !== null && y10 !== null) ? (y30 - y10) : null;
+          const curveLabel = slope10_2 !== null
+            ? (slope10_2 < 0 ? "逆イールド圏" : slope10_2 < 0.25 ? "フラット近接" : "順イールド")
+            : "N/A (null)";
+
+          const canaryIds = ["g_hy_oas", "g_cu_au", "g_vix_ts"];
+          const canaryAlerts = canaryIds.filter(id => byId[id]?.is_alert || (z(id) !== null && Math.abs(z(id)) >= 1.5)).length;
+          const canaryMissing = canaryIds.some(id => st(id) === "missing");
+          const canaryLabel = canaryMissing ? `警戒/欠損あり (${canaryAlerts}/3)` : `点灯 ${canaryAlerts}/3`;
+
+          const classified = (state.correlations || []).map(c => ({ c, info: classifyCorr(c) }));
+          const twists = classified.filter(x => x.info.state === "twist");
+          const borderlines = classified.filter(x => x.info.state === "borderline");
+          const unmeasured = classified.filter(x => x.info.state !== "twist" && x.info.state !== "borderline" && x.info.state !== "ok");
+          const validDeltas = classified.map(x => x.c.delta_corr).filter(isFiniteNum);
+          const maxDelta = validDeltas.length ? Math.max(...validDeltas.map(v => Math.abs(v))) : null;
+          const corrLabel = twists.length
+            ? `ねじれ ${twists.length}件 (最大Δ${maxDelta !== null ? maxDelta.toFixed(2) : "N/A"})`
+            : (borderlines.length
+              ? `境界 ${borderlines.length}件 (最大Δ${maxDelta !== null ? maxDelta.toFixed(2) : "N/A"})`
+              : (unmeasured.length ? `維持(未計測/不能 ${unmeasured.length})` : "維持"));
+
+          const ref = (state.ref_metrics || [])[0];
+          const liqLabel = ref ? `${String(state.summary.regime).toUpperCase()} / 週次:${ref.status}` : String(state.summary.regime).toUpperCase();
+
+          return [
+            { title: "① 金利発火", value: rateDriver, sub: `TIPS Z:${fmtNum(tipsZ,2)} / BEI Z:${fmtNum(beiZ,2)}`, warn: rateDriver.includes("保留"), glossaryId: "snap_g_rate_fire" },
+            { title: "② カーブ形状", value: curveLabel, sub: `10-2:${fmtNum(slope10_2,2)} / 30-10:${fmtNum(slope30_10,2)}`, warn: slope10_2 !== null && slope10_2 < 0, glossaryId: "snap_g_curve" },
+            { title: "③ 隠れリスクオフ", value: canaryLabel, sub: "HY / 銅金 / VIX期間構造", warn: canaryAlerts >= 2 || (canaryMissing && canaryAlerts >= 1), glossaryId: "snap_g_hidden_risk" },
+            { title: "④ 相関ねじれ", value: corrLabel, sub: "20d vs 基準 (|Δ|>=0.35 / 0.345+境界)", warn: twists.length > 0 || borderlines.length > 0, glossaryId: "snap_g_corr_twist" },
+            { title: "⑤ 流動性バイアス", value: liqLabel, sub: ref ? `基準日:${ref.as_of || "-"} (判定除外)` : "別枠なし", isRef: Boolean(ref), glossaryId: "snap_g_liq_bias" }
+          ];
+        }
+      };
+
+      const JpAnalysisMod = {
+        title: "JP 波及・ギャップ・需給スナップショット",
+        build(state) {
+          const byId = Object.fromEntries((state.metrics || []).map(m => [m.id, m]));
+          const gap = isFiniteNum(byId["j_fut_gap"]?.value) ? byId["j_fut_gap"].value : null;
+          const coCrash = isFiniteNum(byId["j_co_crash_20d"]?.value) ? byId["j_co_crash_20d"].value : null;
+          const wtiJpyZ = isFiniteNum(byId["j_wti_jpy"]?.z_60) ? byId["j_wti_jpy"].z_60 : null;
+          const fxCorr = (state.correlations || []).find(c => c.pair_id === "c_usdjpy_eq");
+          const fxInfo = fxCorr ? classifyCorr(fxCorr) : null;
+
+          const gapLabel = gap === null ? "N/A (null)" : (Math.abs(gap) >= 1.5 ? `大ギャップ (${gap >= 0 ? "+" : ""}${gap.toFixed(2)}%)` : `通常 (${gap >= 0 ? "+" : ""}${gap.toFixed(2)}%)`);
+          const crashLabel = coCrash === null ? "N/A (null)" : (coCrash >= 8 ? `高ストレス (${coCrash}日)` : coCrash >= 5 ? `警戒 (${coCrash}日)` : `低位 (${coCrash}日)`);
+          const costLabel = wtiJpyZ === null ? "N/A (null)" : (wtiJpyZ >= 1.5 ? `コスト増警戒 (Z:${wtiJpyZ.toFixed(2)})` : `許容圏 (Z:${wtiJpyZ.toFixed(2)})`);
+          const fxTwistLabel = !fxInfo ? "未計測" : fxInfo.state === "twist" ? "円安×株 前提崩れ" : fxInfo.state === "borderline" ? fxInfo.badge : fxInfo.state === "ok" ? "連動圏" : fxInfo.badge;
+
+          return [
+            { title: "寄り前ギャップ", value: gapLabel, sub: `status: ${byId["j_fut_gap"]?.status || "missing"}`, warn: gap !== null && Math.abs(gap) >= 1.5, glossaryId: "snap_jp_gap" },
+            { title: "同時安カウンター", value: crashLabel, sub: "直近20営業日（株×防衛/金）", warn: coCrash !== null && coCrash >= 5, glossaryId: "snap_jp_co_crash" },
+            { title: "円建て原油圧力", value: costLabel, sub: `ドル円:${fmtNum(byId["j_usdjpy"]?.value,2)}`, warn: wtiJpyZ !== null && wtiJpyZ >= 1.5, glossaryId: "snap_jp_wti" },
+            { title: "為替主導・ねじれ", value: fxTwistLabel, sub: fxInfo ? fxInfo.note : "データなし", warn: fxInfo?.state === "twist" || fxInfo?.state === "borderline", glossaryId: "snap_jp_fx_twist" }
+          ];
+        }
+      };
+
+      function getGlossaryContextText(category) {
+        const gMeta = states.global?.meta || {};
+        const jMeta = states.jp?.meta || {};
+        const gStale = (gMeta.stale_keys || []).join(", ") || "なし";
+        const jStale = (jMeta.stale_keys || []).join(", ") || "なし";
+
+        if (category === "global_snap" || category === "global_kpi") {
+          return `参照: GLOBAL ／ 基準日: ${gMeta.as_of_date || "-"} ／ stale_keys: ${gStale}`;
+        }
+        if (category === "jp_snap" || category === "jp_kpi") {
+          return `参照: JP ／ 基準日: ${jMeta.as_of_date || "-"} ／ stale_keys: ${jStale}`;
+        }
+        return `参照: GLOBAL(基準日:${gMeta.as_of_date || "-"}, stale:${gStale}) ／ JP(基準日:${jMeta.as_of_date || "-"}, stale:${jStale})`;
+      }
+
+      const UIMod = {
+        getOriginLabel() {
+          return lastDataTab === "jp" ? "JP & Flow" : "Global";
+        },
+        renderGlossaryNav() {
+          const label = `← ${this.getOriginLabel()} へ戻る`;
+          const btn = document.getElementById("backToOriginBtn");
+          if (btn) btn.textContent = label;
+          document.querySelectorAll("[data-glossary-back]").forEach(el => {
+            el.textContent = label;
+          });
+        },
+        renderGlossary(expandAll = false, shouldScroll = false) {
+          this.renderGlossaryNav();
+          const q = (document.getElementById("glossarySearch")?.value || "").trim().toLowerCase();
+          const cat = document.getElementById("glossaryCategory")?.value || "all";
+          const filtered = GLOSSARY_ITEMS.filter(item => {
+            if (cat !== "all" && item.category !== cat) return false;
+            if (!q) return true;
+            const hay = [item.id, item.term, item.shortNote, item.meaning, item.patterns, item.thresholds, item.rationale, item.caveat].join(" ").toLowerCase();
+            return hay.includes(q);
+          });
+
+          const listEl = document.getElementById("glossaryList");
+          if (!filtered.length) {
+            listEl.innerHTML = `<div class="sub">該当する用語がありません。</div>`;
+            return;
+          }
+
+          listEl.innerHTML = filtered.map(g => {
+            const isTarget = glossaryFocusId === g.id;
+            const isOpen = expandAll || isTarget;
+            const ctxText = getGlossaryContextText(g.category);
+            return `
+              <details class="glossary-item ${isTarget ? "highlight" : ""}" id="gitem-${esc(g.id)}" ${isOpen ? "open" : ""}>
+                <summary>
+                  <div>
+                    <strong>${esc(g.term)}</strong>
+                    <div class="glossary-meta">${esc(g.catLabel)} ／ ${esc(g.shortNote)}</div>
+                  </div>
+                  <span class="badge b-muted" data-detail-badge>${isOpen ? "閉じる" : "詳細"}</span>
+                </summary>
+                <div class="glossary-body">
+                  <div class="glossary-context">${esc(ctxText)}</div>
+                  <p><strong class="lbl">意味:</strong> ${esc(g.meaning)}</p>
+                  <p><strong class="lbl">表示パターン:</strong> ${esc(g.patterns)}</p>
+                  <p><strong class="lbl">閾値・目安:</strong> ${esc(g.thresholds)}</p>
+                  <p><strong class="lbl">理由:</strong> ${esc(g.rationale)}</p>
+                  <p><strong class="lbl">注意点:</strong> ${esc(g.caveat)}</p>
+                  <div class="glossary-back-row">
+                    <button type="button" class="g-back-btn" data-glossary-back="origin">← ${esc(this.getOriginLabel())} へ戻る</button>
+                  </div>
+                </div>
+              </details>
+            `;
+          }).join("");
+
+          listEl.querySelectorAll("details.glossary-item").forEach(d => {
+            d.addEventListener("toggle", () => {
+              const badge = d.querySelector("[data-detail-badge]");
+              if (badge) badge.textContent = d.open ? "閉じる" : "詳細";
+            });
+          });
+
+          if (shouldScroll && glossaryFocusId) {
+            const targetEl = document.getElementById(`gitem-${glossaryFocusId}`);
+            if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            glossaryFocusId = null;
+          }
+        },
+        renderTabs() {
+          const isGlossary = activeTab === "glossary";
+          document.getElementById("viewDataPanel").classList.toggle("hidden", isGlossary);
+          document.getElementById("glossaryPanel").classList.toggle("hidden", !isGlossary);
+          ["global", "jp", "glossary"].forEach(t => {
+            const btn = document.getElementById(t === "global" ? "tabGlobal" : t === "jp" ? "tabJp" : "tabGlossary");
+            const active = activeTab === t;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-selected", String(active));
+          });
+        },
+        renderView(view, syncTextarea = true) {
+          const state = states[view];
+          const mod = view === "jp" ? JpAnalysisMod : GlobalAnalysisMod;
+          const { meta, summary, metrics, correlations, ref_metrics } = state;
+          const staleText = meta.stale_keys.length ? meta.stale_keys.join(", ") : "なし";
+          const missText = meta.missing_keys.length ? meta.missing_keys.join(", ") : "なし";
+
+          document.getElementById("freshnessBand").innerHTML = `
+            <div class="row">
+              <div><strong>[${view.toUpperCase()}] 基準日:</strong> ${esc(meta.as_of_date)} / <strong>生成:</strong> ${esc(meta.generated_at)}</div>
+              <span class="badge ${badgeCls(summary.degraded ? "amber" : "ok")}">${summary.degraded ? "DEGRADED / 慎重" : "NORMAL"}</span>
+            </div>
+            <div class="sub" style="margin-top:6px;">
+              stale_keys: <strong>${esc(staleText)}</strong> ｜ missing_keys: <strong>${esc(missText)}</strong> ｜ 保存キー: <code>${esc(STORAGE_KEYS[view])}</code>
+            </div>
+            <div class="mini-note">
+              <span>欠損あり=取得/未設定確認 ／ 週次ref=日次判定除外</span>
+              <button type="button" class="g-link" data-jump-glossary="sys_status_rules">ステータス定義へ</button>
+            </div>
+            ${meta.errors.length ? `<div class="err">取得警告: ${meta.errors.map(e => esc(`${e.source}:${e.code}`)).join(" / ")}</div>` : ""}
+          `;
+
+          document.getElementById("summaryCard").innerHTML = `
+            <div class="row">
+              <div>
+                <div class="k" style="color:var(--muted);font-size:12px;">REGIME / SCORE</div>
+                <div style="font-size:22px;font-weight:700;">${esc(String(summary.regime).toUpperCase())} <span style="font-size:15px;color:var(--muted);">(${summary.score ?? "N/A"})</span></div>
+              </div>
+              <span class="badge ${badgeCls(summary.alert_level)}">ALERT: ${esc(String(summary.alert_level).toUpperCase())}</span>
+            </div>
+            <div class="sub" style="margin-top:6px;">波及一致率: ${summary.propagation_breadth !== null ? `${Math.round(summary.propagation_breadth * 100)}%` : "N/A"} ｜ スキーマ: ${esc(meta.schema_version)}</div>
+            <div class="mini-note">
+              <span>0-39%分断 / 40-69%遷移 / 70%+一致（欠損時は参考）</span>
+              <button type="button" class="g-link" data-jump-glossary="sys_breadth">波及一致率の閾値へ</button>
+            </div>
+          `;
+
+          document.getElementById("analysisTitle").textContent = mod.title;
+          document.getElementById("analysisSubNote").textContent = view === "jp"
+            ? "波及=外部整合 / ギャップ=乖離・未設定枠 / 需給=NT・同時安"
+            : "原因・波及・ブレーキの5視点";
+          document.getElementById("analysisGrid").innerHTML = mod.build(state).map(a => {
+            const gItem = a.glossaryId ? glossaryById[a.glossaryId] : null;
+            const cls = a.isRef ? "ref-card" : (a.warn ? "warn-card" : "");
+            return `
+              <div class="metric ${cls}">
+                <div class="k">${esc(a.title)}</div>
+                <div class="v">${esc(a.value)}</div>
+                <div class="sub">${esc(a.sub)}</div>
+                ${gItem ? `<div class="mini-note"><span>${esc(gItem.shortNote)}</span><button type="button" class="g-link" data-jump-glossary="${esc(a.glossaryId)}">解説</button></div>` : ""}
+              </div>
+            `;
+          }).join("");
+
+          const sortedCorr = [...correlations]
+            .map(c => ({ c, info: classifyCorr(c) }))
+            .sort((a, b) => {
+              if (a.info.rank !== b.info.rank) return a.info.rank - b.info.rank;
+              const da = isFiniteNum(a.c.delta_corr) ? Math.abs(a.c.delta_corr) : -1;
+              const db = isFiniteNum(b.c.delta_corr) ? Math.abs(b.c.delta_corr) : -1;
+              return db - da;
+            });
+
+          document.getElementById("corrGrid").innerHTML = sortedCorr.length ? sortedCorr.map(({ c, info }) => {
+            const sampleText = c.sample_size ? `n=${c.sample_size.aligned ?? 0}` : "";
+            return `
+              <div class="metric ${info.cardCls}">
+                <div class="row"><strong>${esc(c.label || c.pair_id)}</strong><span class="badge ${info.badgeCls}">${esc(info.badge)}</span></div>
+                <div class="v">Δ ${isFiniteNum(c.delta_corr) && c.delta_corr >= 0 ? "+" : ""}${fmtNum(c.delta_corr, 2)}</div>
+                <div class="sub">20d: ${fmtNum(c.corr_short, 2)} / 基準: ${fmtNum(c.corr_base, 2)}${sampleText ? ` (${esc(sampleText)})` : ""}</div>
+                <div class="mini-note"><span>${esc(info.note)}</span><button type="button" class="g-link" data-jump-glossary="unit_corr_twist_rule">解説</button></div>
+              </div>
+            `;
+          }).join("") : `<div class="sub">相関データなし（ΔN/A時は算出不能・ヘッジ過信回避）</div>`;
+
+          document.getElementById("metricsTitle").textContent = view === "jp"
+            ? "JP & Flow 主軸指標（欠損は null 維持・ゼロ埋め禁止）"
+            : "Global 主軸指標（欠損は null 維持・ゼロ埋め禁止）";
+          document.getElementById("metricsGrid").innerHTML = metrics.map(m => {
+            const gId = METRIC_GLOSSARY_MAP[m.id] || null;
+            const gItem = gId ? glossaryById[gId] : null;
+            return `
+              <div class="metric ${m.is_alert ? "alert" : ""}">
+                <div class="row"><span class="k">${esc(m.label || m.id)} (T${m.tier ?? "-"})</span><span class="badge ${badgeCls(m.status)}">${esc(m.status || "ok")}</span></div>
+                <div class="v">${fmtNum(m.value, view === "jp" && m.id === "j_wti_jpy" ? 0 : 2)}</div>
+                <div class="sub">Z60: ${fmtNum(m.z_60, 2)} / 5d: ${fmtNum(m.chg_5d, 2)} / ${esc(m.as_of || "-")}</div>
+                <div class="mini-note">
+                  <span>${esc(gItem ? gItem.shortNote : "Z60=σ / 5d=元単位差")}</span>
+                  ${gId ? `<button type="button" class="g-link" data-jump-glossary="${esc(gId)}">解説</button>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          const refSection = document.getElementById("refSection");
+          refSection.classList.toggle("hidden", view === "jp" && !ref_metrics.length);
+          document.getElementById("refGrid").innerHTML = ref_metrics.map(r => `
+            <div class="metric ref-card">
+              <div class="row"><strong>${esc(r.label || r.id)}</strong><span class="badge ${badgeCls(r.status)}">${esc(r.status || "stale_ref")}</span></div>
+              <div class="v">${fmtNum(r.value, 0)} ${esc(r.unit || "")}</div>
+              <div class="sub">基準日: ${esc(r.as_of || "-")}（日次判定除外）</div>
+              <div class="mini-note"><span>週次ラグ補助枠</span><button type="button" class="g-link" data-jump-glossary="kpi_ref_net_liq">解説</button></div>
+            </div>
+          `).join("") || `<div class="sub">別枠指標なし</div>`;
+
+          document.getElementById("ioSummary").textContent = `JSON手貼り / GitHub同期・GAS退避 / ファイル読込 / localStorage 退避（${view.toUpperCase()}）`;
+          if (syncTextarea) {
+            document.getElementById("jsonInput").value = JSON.stringify(state, null, 2);
+          }
+        }
+      };
+
+      function setMsg(text, isOk = false) {
+        const el = document.getElementById("ioMsg");
+        el.className = isOk ? "ok-msg" : "err";
+        el.textContent = text;
+      }
+
+      function applyState(view, raw, msg) {
+        const res = EnvelopeMod.validate(raw, view);
+        if (!res.ok) {
+          setMsg(`適用拒否（${view.toUpperCase()} 既存表示を維持）: ${res.reason}`, false);
+          return;
+        }
+        states[view] = res.data;
+        StorageMod.save(view, res.data);
+        UIMod.renderView(view, true);
+        setMsg(msg || "反映完了", true);
+      }
+
+      function getEffectiveEndpoint() {
+        const inputEl = document.getElementById("gasUrlInput");
+        const fromInput = EndpointMod.normalize(inputEl?.value || "");
+        if (fromInput) return fromInput;
+        return EndpointMod.load();
+      }
+
+      async function fetchJsonNoStore(url) {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      }
+
+      async function syncFromGas(view, { silentOnMissingStatic = false } = {}) {
+        try {
+          const staticJson = await fetchJsonNoStore(`./data/${encodeURIComponent(view)}.json`);
+          applyState(view, staticJson, `${view.toUpperCase()} GitHub JSON同期完了`);
+          return;
+        } catch (staticErr) {
+          const endpoint = getEffectiveEndpoint();
+          if (!endpoint) {
+            if (!silentOnMissingStatic) {
+              setMsg(`静的JSON未取得（${staticErr.message}）。キャッシュ/サンプル表示を維持します`, false);
+            }
+            return;
+          }
+          try {
+            const sep = endpoint.includes("?") ? "&" : "?";
+            const gasJson = await fetchJsonNoStore(`${endpoint}${sep}view=${encodeURIComponent(view)}`);
+            applyState(view, gasJson, `${view.toUpperCase()} GASフォールバック同期完了`);
+          } catch (gasErr) {
+            if (!silentOnMissingStatic) {
+              setMsg(`取得失敗（直前有効表示を維持）: ${gasErr.message}`, false);
+            }
+          }
+        }
+      }
+
+      function restoreScrollOnce(y) {
+        const targetY = Math.max(0, Number(y) || 0);
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "auto" });
+        });
+      }
+
+      function switchTab(nextTab, targetGlossaryId = null, options = {}) {
+        const { restoreScroll = false } = options;
+
+        if (activeTab === "global" || activeTab === "jp") {
+          scrollPositions[activeTab] = window.scrollY || 0;
+          if (nextTab === "glossary") {
+            lastDataTab = activeTab;
+          }
+        }
+
+        activeTab = nextTab;
+        glossaryFocusId = nextTab === "glossary" ? targetGlossaryId : null;
+        UIMod.renderTabs();
+        setMsg("", true);
+
+        if (nextTab === "glossary") {
+          UIMod.renderGlossary(false, Boolean(targetGlossaryId));
+          if (!targetGlossaryId) window.scrollTo({ top: 0, behavior: "auto" });
+        } else if (nextTab === "global" || nextTab === "jp") {
+          UIMod.renderView(nextTab, true);
+          if (restoreScroll) {
+            restoreScrollOnce(scrollPositions[nextTab]);
+          } else {
+            window.scrollTo({ top: 0, behavior: "auto" });
+          }
+        }
+      }
+
+      document.addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-jump-glossary]");
+        if (!btn) return;
+        switchTab("glossary", btn.getAttribute("data-jump-glossary"));
+      });
+
+      document.getElementById("backToOriginBtn").addEventListener("click", () => {
+        switchTab(lastDataTab, null, { restoreScroll: true });
+      });
+      document.getElementById("glossaryList").addEventListener("click", (ev) => {
+        const backBtn = ev.target.closest("[data-glossary-back]");
+        if (!backBtn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        switchTab(lastDataTab, null, { restoreScroll: true });
+      });
+      document.getElementById("backGlobalBtn").addEventListener("click", () => {
+        switchTab("global", null, { restoreScroll: false });
+      });
+      document.getElementById("backJpBtn").addEventListener("click", () => {
+        switchTab("jp", null, { restoreScroll: false });
+      });
+
+      document.getElementById("glossarySearch").addEventListener("input", () => UIMod.renderGlossary(false, false));
+      document.getElementById("glossaryCategory").addEventListener("change", () => UIMod.renderGlossary(false, false));
+      document.getElementById("expandAllGlossaryBtn").addEventListener("click", () => UIMod.renderGlossary(true, false));
+      document.getElementById("collapseAllGlossaryBtn").addEventListener("click", () => {
+        glossaryFocusId = null;
+        UIMod.renderGlossary(false, false);
+      });
+
+      document.getElementById("tabGlobal").addEventListener("click", () => switchTab("global"));
+      document.getElementById("tabJp").addEventListener("click", () => switchTab("jp"));
+      document.getElementById("tabGlossary").addEventListener("click", () => switchTab("glossary"));
+
+      document.getElementById("saveUrlBtn").addEventListener("click", () => {
+        const saved = EndpointMod.save(document.getElementById("gasUrlInput").value);
+        if (!saved.ok) {
+          setMsg("有効な https:// の /exec URL を入力してください（既存表示を維持）", false);
+          return;
+        }
+        document.getElementById("gasUrlInput").value = saved.url;
+        setMsg("GAS URL を保存しました", true);
+      });
+      document.getElementById("clearUrlBtn").addEventListener("click", () => {
+        EndpointMod.clear();
+        document.getElementById("gasUrlInput").value = EndpointMod.normalize(GAS_ENDPOINT_URL);
+        setMsg("保存済み GAS URL を消去しました", true);
+      });
+      document.getElementById("syncGasBtn").addEventListener("click", () => {
+        if (activeTab !== "glossary") syncFromGas(activeTab, { silentOnMissingStatic: false });
+      });
+      document.getElementById("applyJsonBtn").addEventListener("click", () => {
+        if (activeTab === "glossary") return;
+        const rawText = document.getElementById("jsonInput").value.trim();
+        try {
+          applyState(activeTab, JSON.parse(rawText), `${activeTab.toUpperCase()} 手貼りJSONを反映・保存しました`);
+        } catch (e) {
+          setMsg(`JSONパースエラー（既存表示を維持）: ${e.message}`, false);
+        }
+      });
+      document.getElementById("formatJsonBtn").addEventListener("click", () => {
+        const ta = document.getElementById("jsonInput");
+        try {
+          ta.value = JSON.stringify(JSON.parse(ta.value.trim()), null, 2);
+          setMsg("JSONを整形しました", true);
+        } catch (e) {
+          setMsg(`整形不可: ${e.message}`, false);
+        }
+      });
+      document.getElementById("restoreLastBtn").addEventListener("click", () => {
+        if (activeTab === "glossary") return;
+        states[activeTab] = StorageMod.load(activeTab) || states[activeTab];
+        UIMod.renderView(activeTab, true);
+        setMsg(`${activeTab.toUpperCase()} 直前有効JSONを復元しました`, true);
+      });
+      document.getElementById("loadSampleBtn").addEventListener("click", () => {
+        if (activeTab !== "glossary") applyState(activeTab, SAMPLES[activeTab], `${activeTab.toUpperCase()} 内蔵サンプルへ戻しました`);
+      });
+      document.getElementById("clearCacheBtn").addEventListener("click", () => {
+        if (activeTab === "glossary") return;
+        StorageMod.clear(activeTab);
+        states[activeTab] = SAMPLES[activeTab];
+        UIMod.renderView(activeTab, true);
+        setMsg(`${activeTab.toUpperCase()} localStorage を消去しました`, true);
+      });
+      document.getElementById("fileInput").addEventListener("change", (ev) => {
+        if (activeTab === "glossary") return;
+        const f = ev.target.files?.[0];
+        if (!f) return;
+        f.text().then(t => applyState(activeTab, JSON.parse(t.trim()), `読込完了: ${f.name}`)).catch(e => {
+          setMsg(`読込エラー: ${e.message}`, false);
+        });
+      });
+
+      document.getElementById("gasUrlInput").value = EndpointMod.load();
+      states.global = StorageMod.load("global") || SAMPLES.global;
+      states.jp = StorageMod.load("jp") || SAMPLES.jp;
+      UIMod.renderGlossary(false, false);
+      UIMod.renderTabs();
+      UIMod.renderView("global", true);
+
+      Promise.allSettled([
+        syncFromGas("global", { silentOnMissingStatic: true }),
+        syncFromGas("jp", { silentOnMissingStatic: true })
+      ]).then(() => {
+        if (activeTab === "global" || activeTab === "jp") {
+          UIMod.renderView(activeTab, true);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
 
