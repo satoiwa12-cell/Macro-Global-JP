@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Build global/jp macro JSON envelopes from FRED (primary) with fallback."""
+"""Build global/jp macro JSON envelopes from FRED (primary) with fallback.
+Standard library only (runs on GitHub Actions and Android Pydroid 3).
+"""
 
 from __future__ import annotations
 
@@ -212,16 +214,25 @@ def build_derived_jp(series_map: dict[str, dict[str, Any]]) -> None:
         series_map["j_wti_jpy"] = {"points": [], "status": "missing", "asOf": None, "error": "wti_jpy inputs missing"}
 
 
-def build_view_envelope(view: str, cfg: dict[str, Any], prev_env: dict[str, Any] | None, api_key: str, now_jst: datetime) -> dict[str, Any]:
+def build_view_envelope(
+    view: str,
+    cfg: dict[str, Any],
+    prev_env: dict[str, Any] | None,
+    api_key: str,
+    now_jst: datetime,
+) -> dict[str, Any]:
     vcfg = cfg["views"][view]
-    stale_hours_default = float(cfg.get("stale_hours_default", 36))
     z_th = float(cfg.get("z_alert_threshold", 1.5))
     twist_th = float(cfg.get("twist_delta_threshold", 0.35))
     rules = cfg.get("correlation_rules", {})
     short_min = int(rules.get("short_min_samples", 10))
     base_min = int(rules.get("base_min_samples", 20))
 
-    prev_metrics = {m["id"]: m for m in (prev_env or {}).get("metrics", []) if isinstance(m, dict) and m.get("id")}
+    prev_metrics = {
+        m["id"]: m
+        for m in (prev_env or {}).get("metrics", [])
+        if isinstance(m, dict) and m.get("id")
+    }
     series_map: dict[str, dict[str, Any]] = {}
     errors: list[dict[str, str]] = []
 
@@ -320,7 +331,11 @@ def build_view_envelope(view: str, cfg: dict[str, Any], prev_env: dict[str, Any]
                 stale_set.add("j_wti_jpy")
 
     by_id = {m["id"]: m for m in metrics}
-    breadth_targets = [by_id[i] for i in vcfg.get("breadth_ids", []) if i in by_id and by_id[i]["status"] != "missing" and by_id[i]["value"] is not None]
+    breadth_targets = [
+        by_id[i]
+        for i in vcfg.get("breadth_ids", [])
+        if i in by_id and by_id[i]["status"] != "missing" and by_id[i]["value"] is not None
+    ]
     breadth = (sum(1 for m in breadth_targets if m["is_alert"]) / len(breadth_targets)) if breadth_targets else None
 
     core_degraded = any(
@@ -427,4 +442,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
