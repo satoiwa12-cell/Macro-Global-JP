@@ -1,1 +1,49 @@
+name: Sync J-Quants Lagged History
 
+on:
+  schedule:
+    - cron: "0 18 * * 0" # 週次（JST 月曜 03:00 目安）
+  workflow_dispatch:
+    inputs:
+      lag_weeks:
+        description: "Minimum lag in weeks (free tier >= 12)"
+        required: false
+        default: "12"
+
+concurrency:
+  group: jquants-lagged-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync-lagged:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch lagged J-Quants history (isolated)
+        env:
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
+          LAG_WEEKS: ${{ inputs.lag_weeks || '12' }}
+        run: |
+          python scripts/fetch_jquants_lagged.py \
+            --out data/history_jquants.json \
+            --lag-weeks "$LAG_WEEKS"
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/history_jquants.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(data): sync isolated J-Quants lagged history"
+            git push
+          fi
