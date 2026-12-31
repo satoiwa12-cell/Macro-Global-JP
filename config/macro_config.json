@@ -1,1 +1,56 @@
 
+{
+  "schema_version": "1.0.0-hybrid",
+  "stale_hours_default": 36,
+  "z_alert_threshold": 1.5,
+  "twist_delta_threshold": 0.35,
+  "correlation_rules": {
+    "short_min_samples": 10,
+    "base_min_samples": 20,
+    "delta_threshold": 0.35
+  },
+  "views": {
+    "global": {
+      "core_ids": ["g_us10y", "g_tips10y", "g_hy_oas", "g_vix_ts"],
+      "breadth_ids": ["g_us2y", "g_us10y", "g_tips10y", "g_hy_oas", "g_cu_au", "g_vix_ts"],
+      "fred_series": {
+        "g_us2y": "DGS2",
+        "g_us10y": "DGS10",
+        "g_us30y": "DGS30",
+        "g_tips10y": "DFII10",
+        "g_bei10y": "T10YIE",
+        "g_hy_oas": "BAMLH0A0HYM2",
+        "ref_net_liq": "WALCL"
+      },
+      "live_optional_symbols": {
+        "copper": "HG=F",
+        "gold_fut": "GC=F",
+        "vix_spot": "^VIX",
+        "vix_3m": "^VIX3M",
+        "eq_ret": "SPY",
+        "bond_ret": "TLT",
+        "gold_ret": "GLD"
+      },
+      "ref_metrics": [
+        { "id": "ref_net_liq", "label": "ネット流動性(週次)", "unit": "B" }
+      ]
+    },
+    "jp": {
+      "core_ids": ["j_usdjpy", "j_fut_gap", "j_co_crash_20d"],
+      "breadth_ids": ["j_usdjpy", "j_rate_diff_10y", "j_wti_jpy", "j_nt_ratio", "j_fut_gap", "j_co_crash_20d"],
+      "fred_series": {
+        "g_us10y": "DGS10",
+        "j_usdjpy": "DEXJPUS",
+        "j_wti_usd": "DCOILWTICO",
+        "j_jp10y": "IRLTLT01JPM156N"
+      },
+      "jquants_lagged_policy": {
+        "enabled": true,
+        "lag_weeks_min": 12,
+        "exclude_from_daily_score": true
+      },
+      "wti_jpy_stale_calendar_days": 3,
+      "ref_metrics": []
+    }
+  }
+}
