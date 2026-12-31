@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build global/jp macro JSON envelopes from FRED (primary) with Yahoo & J-Quants fallback.
+"""Build global/jp macro JSON envelopes using FRED, Yahoo Finance, and J-Quants by horizon.
 Standard library only (runs on GitHub Actions and Android Pydroid 3).
 """
 
@@ -11,6 +11,8 @@ import io
 import json
 import math
 import os
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -134,20 +136,39 @@ def fetch_yahoo_chart_series(symbol: str, now_jst: datetime, stale_hours: float)
         return {"points": [], "status": "missing", "asOf": None, "error": f"YAHOO_ERR:{symbol}:{exc}"}
 
 
-def fetch_jquants_daily_quotes(code: str, api_key: str, date_from: str, date_to: str) -> list[dict[str, Any]]:
-    if not api_key:
+def fetch_jquants_daily_quotes(
+    code: str,
+    api_key: str,
+    date_from: str,
+    date_to: str,
+    max_retries: int = 3,
+    sleep_sec: float = 1.2,
+) -> list[dict[str, Any]]:
+    if not api_key or not code:
         return []
     qs = urllib.parse.urlencode({"code": code, "from": date_from, "to": date_to})
     url = f"https://api.jquants.com/v2/equities/bars/daily?{qs}"
-    body = json.loads(http_get_text(url, headers={"x-api-key": api_key}))
-    rows = body.get("data") or body.get("daily_quotes") or []
-    out: list[dict[str, Any]] = []
-    for r in rows:
-        d = str(r.get("Date") or r.get("date") or "").strip()
-        px = r.get("AdjustmentClose") if r.get("AdjustmentClose") is not None else r.get("Close")
-        if d and is_finite_num(px):
-            out.append({"date": d[:10], "value": float(px)})
-    return sorted(out, key=lambda p: p["date"])
+
+    for attempt in range(max_retries + 1):
+        try:
+            raw = http_get_text(url, headers={"x-api-key": api_key})
+            body = json.loads(raw)
+            rows = body.get("data") or body.get("daily_quotes") or []
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                d = str(r.get("Date") or r.get("date") or "").strip()
+                px = r.get("AdjustmentClose") if r.get("AdjustmentClose") is not None else r.get("Close")
+                if d and is_finite_num(px):
+                    out.append({"date": d[:10], "value": float(px)})
+            if sleep_sec > 0:
+                time.sleep(sleep_sec)
+            return sorted(out, key=lambda p: p["date"])
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429 and attempt < max_retries:
+                wait = sleep_sec * (2 ** (attempt + 1))
+                time.sleep(wait)
+                continue
+            raise
 
 
 def calc_z_score(values: list[float], window: int = 60) -> float | None:
@@ -305,27 +326,25 @@ def build_derived_jp(
         series_map["j_wti_jpy"] = {"points": [], "status": "missing", "asOf": None, "error": "wti_jpy inputs missing"}
 
     jq_cfg = vcfg.get("jquants_config") or {}
-    date_from = (now_jst - timedelta(days=450)).strftime("%Y-%m-%d")
-    date_to = now_jst.strftime("%Y-%m-%d")
+    lag_weeks = int(jq_cfg.get("lag_weeks", 12))
+    sleep_sec = float(jq_cfg.get("request_sleep_sec", 1.2))
+    max_retries = int(jq_cfg.get("max_retries", 3))
+    date_to = (now_jst - timedelta(weeks=lag_weeks)).strftime("%Y-%m-%d")
+    date_from = (now_jst - timedelta(weeks=lag_weeks + 65)).strftime("%Y-%m-%d")
 
-    topix_pts: list[dict[str, Any]] = []
     basket_series: dict[str, list[dict[str, Any]]] = {}
     if jq_cfg.get("enabled", True) and jquants_key:
-        topix_code = str(jq_cfg.get("topix_code", "0000"))
-        try:
-            topix_pts = fetch_jquants_daily_quotes(topix_code, jquants_key, date_from, date_to)
-        except Exception as exc:
-            errors.append({"source": f"JQUANTS:{topix_code}", "code": "FETCH_WARN", "message": str(exc)})
         for code in jq_cfg.get("basket_codes", []):
             try:
-                pts = fetch_jquants_daily_quotes(str(code), jquants_key, date_from, date_to)
+                pts = fetch_jquants_daily_quotes(str(code), jquants_key, date_from, date_to, max_retries, sleep_sec)
                 if pts:
                     basket_series[str(code)] = pts
             except Exception as exc:
                 errors.append({"source": f"JQUANTS:{code}", "code": "FETCH_WARN", "message": str(exc)})
 
     n225_pts = series_map.get("j_n225", {}).get("points", [])
-    topix_map = {p["date"]: p["value"] for p in topix_pts if is_finite_num(p.get("value")) and p["value"] != 0}
+    topix_etf_pts = series_map.get("j_topix_etf", {}).get("points", [])
+    topix_map = {p["date"]: p["value"] for p in topix_etf_pts if is_finite_num(p.get("value")) and p["value"] != 0}
     nt_pts = [
         {"date": p["date"], "value": p["value"] / topix_map[p["date"]]}
         for p in n225_pts
@@ -341,7 +360,7 @@ def build_derived_jp(
         }
     else:
         series_map["j_nt_ratio"] = {"points": [], "status": "missing", "asOf": None, "error": "nt_ratio inputs missing"}
-        errors.append({"source": "JQUANTS/YAHOO", "code": "MISSING_DERIVED", "message": "j_nt_ratio inputs missing"})
+        errors.append({"source": "YAHOO:^N225/1306.T", "code": "MISSING_DERIVED", "message": "j_nt_ratio inputs missing"})
 
     ret_maps: list[dict[str, float]] = []
     all_dates: set[str] = set()
@@ -370,7 +389,7 @@ def build_derived_jp(
         as_of = crash_pts[-1]["date"]
         series_map["j_co_crash_20d"] = {
             "points": crash_pts[-300:],
-            "status": eval_freshness(as_of, now_jst, 216.0),
+            "status": "stale",
             "asOf": as_of,
             "error": None,
         }
