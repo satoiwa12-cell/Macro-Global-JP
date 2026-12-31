@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build global/jp macro JSON envelopes using FRED, Yahoo Finance, and J-Quants by horizon.
+"""Build global/jp macro JSON envelopes using FRED + Yahoo Finance (GAS-compatible).
 Standard library only (runs on GitHub Actions and Android Pydroid 3).
 """
 
@@ -12,7 +12,6 @@ import json
 import math
 import os
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -53,7 +52,7 @@ def eval_freshness(date_str: str | None, now_jst: datetime, stale_hours: float) 
 
 
 def http_get_text(url: str, headers: dict[str, str] | None = None, timeout: int = 20) -> str:
-    hdrs = {"User-Agent": "macro-global-actions/1.0"}
+    hdrs = {"User-Agent": "Mozilla/5.0"}
     if headers:
         hdrs.update(headers)
     req = urllib.request.Request(url, headers=hdrs)
@@ -123,7 +122,7 @@ def fetch_yahoo_chart_series(symbol: str, now_jst: datetime, stale_hours: float)
         closes = ((result.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
         points: list[dict[str, Any]] = []
         for ts, px in zip(ts_list, closes):
-            if not is_finite_num(px):
+            if not is_finite_num(px) or px <= 0:
                 continue
             ymd = datetime.fromtimestamp(int(ts), tz=JST).strftime("%Y-%m-%d")
             points.append({"date": ymd, "value": float(px)})
@@ -136,39 +135,34 @@ def fetch_yahoo_chart_series(symbol: str, now_jst: datetime, stale_hours: float)
         return {"points": [], "status": "missing", "asOf": None, "error": f"YAHOO_ERR:{symbol}:{exc}"}
 
 
-def fetch_jquants_daily_quotes(
-    code: str,
-    api_key: str,
-    date_from: str,
-    date_to: str,
-    max_retries: int = 3,
-    sleep_sec: float = 1.2,
-) -> list[dict[str, Any]]:
-    if not api_key or not code:
-        return []
-    qs = urllib.parse.urlencode({"code": code, "from": date_from, "to": date_to})
-    url = f"https://api.jquants.com/v2/equities/bars/daily?{qs}"
-
-    for attempt in range(max_retries + 1):
-        try:
-            raw = http_get_text(url, headers={"x-api-key": api_key})
-            body = json.loads(raw)
-            rows = body.get("data") or body.get("daily_quotes") or []
-            out: list[dict[str, Any]] = []
-            for r in rows:
-                d = str(r.get("Date") or r.get("date") or "").strip()
-                px = r.get("AdjustmentClose") if r.get("AdjustmentClose") is not None else r.get("Close")
-                if d and is_finite_num(px):
-                    out.append({"date": d[:10], "value": float(px)})
-            if sleep_sec > 0:
-                time.sleep(sleep_sec)
-            return sorted(out, key=lambda p: p["date"])
-        except urllib.error.HTTPError as exc:
-            if exc.code == 429 and attempt < max_retries:
-                wait = sleep_sec * (2 ** (attempt + 1))
-                time.sleep(wait)
-                continue
-            raise
+def build_ratio_series(
+    num_entry: dict[str, Any],
+    den_entry: dict[str, Any],
+    now_jst: datetime,
+    stale_hours: float,
+    scale: float = 1.0,
+) -> dict[str, Any]:
+    num_pts = num_entry.get("points", [])
+    den_pts = den_entry.get("points", [])
+    if not num_pts or not den_pts:
+        return {"points": [], "status": "missing", "asOf": None, "error": "ratio inputs missing"}
+    den_map = {p["date"]: p["value"] for p in den_pts if is_finite_num(p.get("value")) and p["value"] > 0}
+    pts = [
+        {"date": p["date"], "value": round((p["value"] / den_map[p["date"]]) * scale * 10000) / 10000}
+        for p in num_pts
+        if p["date"] in den_map and is_finite_num(p.get("value"))
+    ]
+    if not pts:
+        return {"points": [], "status": "missing", "asOf": None, "error": "ratio no overlapping dates"}
+    pts = pts[-300:]
+    as_of = pts[-1]["date"]
+    is_ok = num_entry.get("status") == "ok" and den_entry.get("status") == "ok"
+    return {
+        "points": pts,
+        "status": eval_freshness(as_of, now_jst, stale_hours) if is_ok else "stale",
+        "asOf": as_of,
+        "error": None,
+    }
 
 
 def calc_z_score(values: list[float], window: int = 60) -> float | None:
@@ -208,7 +202,12 @@ def calc_pearson(pairs: list[tuple[float, float]]) -> float | None:
     return (num / den) if den else None
 
 
-def build_derived_global(series_map: dict[str, dict[str, Any]], vcfg: dict[str, Any], errors: list[dict[str, str]]) -> None:
+def build_derived_global(
+    series_map: dict[str, dict[str, Any]],
+    vcfg: dict[str, Any],
+    now_jst: datetime,
+    errors: list[dict[str, str]],
+) -> None:
     y10 = series_map.get("g_us10y", {}).get("points", [])
     y2 = series_map.get("g_us2y", {}).get("points", [])
     m2 = {p["date"]: p["value"] for p in y2}
@@ -226,53 +225,19 @@ def build_derived_global(series_map: dict[str, dict[str, Any]], vcfg: dict[str, 
         series_map["g_curve_10_2"] = {"points": [], "status": "missing", "asOf": None, "error": "curve inputs missing"}
 
     mult = float(vcfg.get("cu_au_multiplier", 1000.0))
-    cu = series_map.get("g_cu", {}).get("points", [])
-    au = series_map.get("g_au", {}).get("points", [])
-    au_map = {p["date"]: p["value"] for p in au if is_finite_num(p.get("value")) and p["value"] != 0}
-    cu_au = [
-        {"date": p["date"], "value": (p["value"] / au_map[p["date"]]) * mult}
-        for p in cu
-        if p["date"] in au_map and is_finite_num(p.get("value"))
-    ]
-    if cu_au:
-        st_c = series_map.get("g_cu", {}).get("status", "missing")
-        st_a = series_map.get("g_au", {}).get("status", "missing")
-        series_map["g_cu_au"] = {
-            "points": cu_au[-300:],
-            "status": "ok" if st_c == "ok" and st_a == "ok" else "stale",
-            "asOf": cu_au[-1]["date"],
-            "error": None,
-        }
-    else:
-        series_map["g_cu_au"] = {"points": [], "status": "missing", "asOf": None, "error": "cu_au inputs missing"}
-        errors.append({"source": "YAHOO:HG=F/GC=F", "code": "MISSING_DERIVED", "message": "g_cu_au inputs missing"})
+    cu_au = build_ratio_series(series_map.get("g_cu", {}), series_map.get("g_au", {}), now_jst, 168.0, mult)
+    series_map["g_cu_au"] = cu_au
+    if cu_au["error"]:
+        errors.append({"source": "CALC:CU_AU", "code": "MISSING_DERIVED", "message": cu_au["error"]})
 
-    vix = series_map.get("g_vix", {}).get("points", [])
-    vix3m = series_map.get("g_vix3m", {}).get("points", [])
-    v3_map = {p["date"]: p["value"] for p in vix3m if is_finite_num(p.get("value"))}
-    vix_ts = [
-        {"date": p["date"], "value": p["value"] - v3_map[p["date"]]}
-        for p in vix
-        if p["date"] in v3_map and is_finite_num(p.get("value"))
-    ]
-    if vix_ts:
-        st_v = series_map.get("g_vix", {}).get("status", "missing")
-        st_3 = series_map.get("g_vix3m", {}).get("status", "missing")
-        series_map["g_vix_ts"] = {
-            "points": vix_ts[-300:],
-            "status": "ok" if st_v == "ok" and st_3 == "ok" else "stale",
-            "asOf": vix_ts[-1]["date"],
-            "error": None,
-        }
-    else:
-        series_map["g_vix_ts"] = {"points": [], "status": "missing", "asOf": None, "error": "vix_ts inputs missing"}
-        errors.append({"source": "YAHOO:^VIX/^VIX3M", "code": "MISSING_DERIVED", "message": "g_vix_ts inputs missing"})
+    vix_ts = build_ratio_series(series_map.get("g_vix", {}), series_map.get("g_vix3m", {}), now_jst, 168.0, 1.0)
+    series_map["g_vix_ts"] = vix_ts
+    if vix_ts["error"]:
+        errors.append({"source": "CALC:VIX_TS", "code": "MISSING_DERIVED", "message": vix_ts["error"]})
 
 
 def build_derived_jp(
     series_map: dict[str, dict[str, Any]],
-    vcfg: dict[str, Any],
-    jquants_key: str,
     now_jst: datetime,
     errors: list[dict[str, str]],
 ) -> None:
@@ -325,77 +290,58 @@ def build_derived_jp(
     else:
         series_map["j_wti_jpy"] = {"points": [], "status": "missing", "asOf": None, "error": "wti_jpy inputs missing"}
 
-    jq_cfg = vcfg.get("jquants_config") or {}
-    lag_weeks = int(jq_cfg.get("lag_weeks", 12))
-    sleep_sec = float(jq_cfg.get("request_sleep_sec", 1.2))
-    max_retries = int(jq_cfg.get("max_retries", 3))
-    date_to = (now_jst - timedelta(weeks=lag_weeks)).strftime("%Y-%m-%d")
-    date_from = (now_jst - timedelta(weeks=lag_weeks + 65)).strftime("%Y-%m-%d")
+    nt = build_ratio_series(
+        series_map.get("j_nt_n225_etf", {}),
+        series_map.get("j_nt_topix_etf", {}),
+        now_jst,
+        120.0,
+        1.0,
+    )
+    series_map["j_nt_ratio"] = nt
+    if nt["error"]:
+        errors.append({"source": "CALC:NT_RATIO", "code": "MISSING_DERIVED", "message": nt["error"]})
 
-    basket_series: dict[str, list[dict[str, Any]]] = {}
-    if jq_cfg.get("enabled", True) and jquants_key:
-        for code in jq_cfg.get("basket_codes", []):
-            try:
-                pts = fetch_jquants_daily_quotes(str(code), jquants_key, date_from, date_to, max_retries, sleep_sec)
-                if pts:
-                    basket_series[str(code)] = pts
-            except Exception as exc:
-                errors.append({"source": f"JQUANTS:{code}", "code": "FETCH_WARN", "message": str(exc)})
-
-    n225_pts = series_map.get("j_n225", {}).get("points", [])
-    topix_etf_pts = series_map.get("j_topix_etf", {}).get("points", [])
-    topix_map = {p["date"]: p["value"] for p in topix_etf_pts if is_finite_num(p.get("value")) and p["value"] != 0}
-    nt_pts = [
-        {"date": p["date"], "value": p["value"] / topix_map[p["date"]]}
-        for p in n225_pts
-        if p["date"] in topix_map and is_finite_num(p.get("value"))
-    ]
-    if nt_pts:
-        as_of = nt_pts[-1]["date"]
-        series_map["j_nt_ratio"] = {
-            "points": nt_pts[-300:],
-            "status": eval_freshness(as_of, now_jst, 216.0),
-            "asOf": as_of,
-            "error": None,
-        }
-    else:
-        series_map["j_nt_ratio"] = {"points": [], "status": "missing", "asOf": None, "error": "nt_ratio inputs missing"}
-        errors.append({"source": "YAHOO:^N225/1306.T", "code": "MISSING_DERIVED", "message": "j_nt_ratio inputs missing"})
-
-    ret_maps: list[dict[str, float]] = []
-    all_dates: set[str] = set()
-    for pts in basket_series.values():
-        rm: dict[str, float] = {}
-        for i in range(1, len(pts)):
-            prev_v, cur_v = pts[i - 1]["value"], pts[i]["value"]
-            if prev_v != 0:
-                d = pts[i]["date"]
-                rm[d] = (cur_v - prev_v) / prev_v
-                all_dates.add(d)
-        if rm:
-            ret_maps.append(rm)
-
-    if len(ret_maps) >= 2 and all_dates:
-        sorted_dates = sorted(all_dates)
-        crash_pts: list[dict[str, Any]] = []
-        for idx, d in enumerate(sorted_dates):
-            win = sorted_dates[max(0, idx - 19):idx + 1]
-            cnt = 0
-            for wd in win:
-                downs = sum(1 for rm in ret_maps if wd in rm and rm[wd] < 0)
-                if downs >= 2:
-                    cnt += 1
-            crash_pts.append({"date": d, "value": float(cnt)})
-        as_of = crash_pts[-1]["date"]
-        series_map["j_co_crash_20d"] = {
-            "points": crash_pts[-300:],
-            "status": "stale",
-            "asOf": as_of,
-            "error": None,
-        }
+    eq = series_map.get("j_crash_eq", {})
+    gold = series_map.get("j_crash_gold", {})
+    defense = series_map.get("j_crash_defense", {})
+    eq_pts, gold_pts, def_pts = eq.get("points", []), gold.get("points", []), defense.get("points", [])
+    if eq_pts and gold_pts and def_pts:
+        g_map = {p["date"]: p["value"] for p in gold_pts}
+        d_map = {p["date"]: p["value"] for p in def_pts}
+        aligned: list[tuple[str, int]] = []
+        prev_e = prev_g = prev_d = None
+        for p in eq_pts:
+            dt = p["date"]
+            if dt not in g_map or dt not in d_map:
+                continue
+            ev, gv, dv = p["value"], g_map[dt], d_map[dt]
+            if prev_e is not None and prev_g is not None and prev_d is not None:
+                down_all = 1 if (ev < prev_e and gv < prev_g and dv < prev_d) else 0
+                aligned.append((dt, down_all))
+            prev_e, prev_g, prev_d = ev, gv, dv
+        if aligned:
+            rolling: list[dict[str, Any]] = []
+            acc = 0
+            for i, (dt, flag) in enumerate(aligned):
+                acc += flag
+                if i >= 20:
+                    acc -= aligned[i - 20][1]
+                rolling.append({"date": dt, "value": float(acc)})
+            trimmed = rolling[-300:]
+            as_of = trimmed[-1]["date"]
+            is_ok = eq.get("status") == "ok" and gold.get("status") == "ok" and defense.get("status") == "ok"
+            series_map["j_co_crash_20d"] = {
+                "points": trimmed,
+                "status": eval_freshness(as_of, now_jst, 120.0) if is_ok else "stale",
+                "asOf": as_of,
+                "error": None,
+            }
+        else:
+            series_map["j_co_crash_20d"] = {"points": [], "status": "missing", "asOf": None, "error": "co_crash no overlap"}
+            errors.append({"source": "CALC:CO_CRASH_20D", "code": "MISSING_DERIVED", "message": "co_crash no overlap"})
     else:
         series_map["j_co_crash_20d"] = {"points": [], "status": "missing", "asOf": None, "error": "co_crash inputs missing"}
-        errors.append({"source": "JQUANTS:basket", "code": "MISSING_DERIVED", "message": "j_co_crash_20d inputs missing"})
+        errors.append({"source": "CALC:CO_CRASH_20D", "code": "MISSING_DERIVED", "message": "co_crash inputs missing"})
 
 
 def build_view_envelope(
@@ -403,7 +349,6 @@ def build_view_envelope(
     cfg: dict[str, Any],
     prev_env: dict[str, Any] | None,
     fred_api_key: str,
-    jquants_api_key: str,
     now_jst: datetime,
 ) -> dict[str, Any]:
     vcfg = cfg["views"][view]
@@ -436,15 +381,17 @@ def build_view_envelope(
             }
         series_map[mid] = entry
 
-    for mid, sym in vcfg.get("yahoo_series", {}).items():
-        stale_h = 216.0 if view == "jp" else 168.0
+    for idx, (mid, sym) in enumerate(vcfg.get("yahoo_series", {}).items()):
+        if idx > 0:
+            time.sleep(0.25)
+        stale_h = 120.0 if view == "jp" else 168.0
         entry = fetch_yahoo_chart_series(sym, now_jst, stale_h)
         if entry["error"]:
             errors.append({"source": f"YAHOO:{sym}", "code": "FETCH_WARN", "message": entry["error"]})
         series_map[mid] = entry
 
     if view == "global":
-        build_derived_global(series_map, vcfg, errors)
+        build_derived_global(series_map, vcfg, now_jst, errors)
         metric_specs = [
             ("g_us2y", "米2年金利", 0, "abs"),
             ("g_us10y", "米10年金利", 0, "abs"),
@@ -461,7 +408,7 @@ def build_view_envelope(
             ("c_tips_gold", "実質金利 × 金", "g_tips10y", "g_gold_ret"),
         ]
     else:
-        build_derived_jp(series_map, vcfg, jquants_api_key, now_jst, errors)
+        build_derived_jp(series_map, now_jst, errors)
         metric_specs = [
             ("j_usdjpy", "ドル円", 1, "abs"),
             ("j_jp10y", "日本10年金利", 1, "abs"),
@@ -622,14 +569,13 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     fred_api_key = os.environ.get("FRED_API_KEY", "").strip()
-    jquants_api_key = os.environ.get("JQUANTS_API_KEY", "").strip()
     now_jst = datetime.now(JST)
 
     views = ["global", "jp"] if args.view == "all" else [args.view]
     for v in views:
         out_path = out_dir / f"{v}.json"
         prev_env = load_json(out_path) if out_path.exists() else None
-        env = build_view_envelope(v, cfg, prev_env, fred_api_key, jquants_api_key, now_jst)
+        env = build_view_envelope(v, cfg, prev_env, fred_api_key, now_jst)
         out_path.write_text(json.dumps(env, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
