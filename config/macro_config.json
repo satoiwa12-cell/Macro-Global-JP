@@ -21,6 +21,13 @@
         "g_hy_oas": "BAMLH0A0HYM2",
         "ref_net_liq": "WALCL"
       },
+      "yahoo_series": {
+        "g_cu": "HG=F",
+        "g_au": "GC=F",
+        "g_vix": "%5EVIX",
+        "g_vix3m": "%5EVIX3M"
+      },
+      "cu_au_multiplier": 1000.0,
       "ref_metrics": [
         { "id": "ref_net_liq", "label": "ネット流動性(週次)", "unit": "B" }
       ]
@@ -33,6 +40,14 @@
         "j_usdjpy": "DEXJPUS",
         "j_wti_usd": "DCOILWTICO",
         "j_jp10y": "IRLTLT01JPM156N"
+      },
+      "yahoo_series": {
+        "j_n225": "%5EN225"
+      },
+      "jquants_config": {
+        "enabled": true,
+        "topix_code": "0000",
+        "basket_codes": ["1306", "1321", "1540", "2510"]
       },
       "jquants_lagged_policy": {
         "enabled": true,
