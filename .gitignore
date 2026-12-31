@@ -1,1 +1,7 @@
+__pycache__/
+*.py[cod]
+.env
+*.tmp
+changed.flag
+.DS_Store
 
