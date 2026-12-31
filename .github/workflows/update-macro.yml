@@ -1,25 +1,29 @@
-name: Update Macro JSON
+name: update-data
 
 on:
   schedule:
-    - cron: "30 22 * * 1-5" # JST 07:30
-    - cron: "30 12 * * 1-5" # JST 21:30
+    - cron: "0 12 * * 1-5"
   workflow_dispatch:
     inputs:
-      view:
-        description: "global | jp | all"
+      target_view:
+        description: "Target view to build (global, jp, or all)"
         required: false
         default: "all"
+        type: choice
+        options:
+          - all
+          - global
+          - jp
 
 concurrency:
-  group: macro-daily-update
-  cancel-in-progress: false
+  group: macro-update-data-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
-  update-data:
+  build-and-commit:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,7 +37,8 @@ jobs:
       - name: Build macro envelopes
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-          TARGET_VIEW: ${{ inputs.view || 'all' }}
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
+          TARGET_VIEW: ${{ inputs.target_view || 'all' }}
         run: |
           python scripts/build_macro_json.py \
             --view "$TARGET_VIEW" \
@@ -45,47 +50,49 @@ jobs:
           python scripts/validate_envelope.py data/global.json global
           python scripts/validate_envelope.py data/jp.json jp
 
-      - name: Commit only when substantive data changed
+      - name: Commit only when substantive data changes
+        shell: bash
         run: |
-          python - <<'PY'
-          import json, subprocess
-          from pathlib import Path
-
-          def strip_generated_at(path: str):
-              p = Path(path)
-              if not p.exists():
-                  return None
-              obj = json.loads(p.read_text(encoding="utf-8"))
-              meta = obj.get("meta")
-              if isinstance(meta, dict):
-                  meta.pop("generated_at", None)
-              return obj
-
-          changed = False
-          for f in ("data/global.json", "data/jp.json"):
-              head_txt = subprocess.run(
-                  ["git", "show", f"HEAD:{f}"],
-                  capture_output=True, text=True
-              )
-              cur = strip_generated_at(f)
-              if head_txt.returncode != 0 or cur is None:
-                  changed = True
-                  break
-              prev = json.loads(head_txt.stdout)
-              if isinstance(prev.get("meta"), dict):
-                  prev["meta"].pop("generated_at", None)
-              if cur != prev:
-                  changed = True
-                  break
-
-          Path("changed.flag").write_text("1" if changed else "0", encoding="utf-8")
-          PY
-          if [ "$(cat changed.flag)" != "1" ]; then
-            echo "No substantive data changes. Skipping commit."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet -- data/global.json data/jp.json; then
+            echo "No raw diff in data/global.json or data/jp.json. Skipping commit."
+            exit 0
+          fi
+
+          python - <<'PY'
+          import json, sys
+
+          def normalize(path):
+              d = json.loads(open(path, encoding="utf-8").read())
+              meta = d.get("meta", {})
+              meta.pop("generated_at", None)
+              return json.dumps(d, ensure_ascii=False, sort_keys=True)
+
+          try:
+              prev_g = normalize("data/global.json")
+              prev_j = normalize("data/jp.json")
+          except Exception:
+              sys.exit(0)
+
+          import subprocess
+          head_g = subprocess.run(["git", "show", "HEAD:data/global.json"], capture_output=True, text=True)
+          head_j = subprocess.run(["git", "show", "HEAD:data/jp.json"], capture_output=True, text=True)
+          if head_g.returncode == 0 and head_j.returncode == 0:
+              def norm_str(s):
+                  d = json.loads(s)
+                  d.get("meta", {}).pop("generated_at", None)
+                  return json.dumps(d, ensure_ascii=False, sort_keys=True)
+              if norm_str(head_g.stdout) == prev_g and norm_str(head_j.stdout) == prev_j:
+                  print("No substantive data changes. Skipping commit.")
+                  sys.exit(10)
+          PY
+          rc=$?
+          if [ "$rc" -eq 10 ]; then
+            exit 0
+          fi
+
           git add data/global.json data/jp.json
           git commit -m "chore(data): update global/jp macro envelopes"
           git push
