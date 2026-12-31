@@ -39,7 +39,6 @@ def main() -> None:
     }
 
     if api_key:
-        # J-Quants API v2 過去日次取得（対象コード・日付範囲は無料枠の遅延上限内に限定）
         codes = ["1306", "1321", "1540", "7011"]
         for code in codes:
             qs = urllib.parse.urlencode({"code": code, "to": cutoff_date})
@@ -60,4 +59,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
