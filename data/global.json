@@ -2,21 +2,18 @@
   "meta": {
     "schema_version": "1.0.0-hybrid",
     "view": "global",
-    "as_of_date": "2026-12-30",
-    "generated_at": "2026-12-31T21:56:10+09:00",
+    "as_of_date": "2026-12-31",
+    "generated_at": "2026-12-31T23:09:33+09:00",
     "stale_keys": [],
-    "missing_keys": [
-      "g_cu_au",
-      "g_vix_ts"
-    ],
+    "missing_keys": [],
     "errors": []
   },
   "summary": {
-    "regime": "degraded",
-    "score": 55,
+    "regime": "normal",
+    "score": 100,
     "propagation_breadth": 0.0,
-    "alert_level": "amber",
-    "degraded": true
+    "alert_level": "ok",
+    "degraded": false
   },
   "metrics": [
     {
@@ -100,22 +97,22 @@
       "id": "g_cu_au",
       "label": "銅/金レシオ",
       "tier": 2,
-      "value": null,
-      "chg_5d": null,
-      "z_60": null,
-      "status": "missing",
-      "as_of": null,
+      "value": 1.662598180717357,
+      "chg_5d": 0.16726859775583014,
+      "z_60": 1.9838107466601533,
+      "status": "ok",
+      "as_of": "2026-12-31",
       "is_alert": false
     },
     {
       "id": "g_vix_ts",
       "label": "VIX期間構造",
       "tier": 2,
-      "value": null,
-      "chg_5d": null,
-      "z_60": null,
-      "status": "missing",
-      "as_of": null,
+      "value": -2.3000011444091797,
+      "chg_5d": 0.4799976348876953,
+      "z_60": -0.7279537376595611,
+      "status": "ok",
+      "as_of": "2026-12-30",
       "is_alert": false
     }
   ],
