@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "schema_version": "1.0.0-hybrid",
+    "view": "jp",
+    "as_of_date": "2026-12-29",
+    "generated_at": "2026-12-31T21:56:10+09:00",
+    "stale_keys": [
+      "j_jp10y",
+      "j_wti_jpy"
+    ],
+    "missing_keys": [
+      "j_co_crash_20d",
+      "j_fut_gap",
+      "j_nt_ratio"
+    ],
+    "errors": []
+  },
+  "summary": {
+    "regime": "degraded",
+    "score": 55,
+    "propagation_breadth": 0.3333333333333333,
+    "alert_level": "amber",
+    "degraded": true
+  },
+  "metrics": [
+    {
+      "id": "j_usdjpy",
+      "label": "ドル円",
+      "tier": 1,
+      "value": 161.83,
+      "chg_5d": 0.19000000000002615,
+      "z_60": 1.6798090025288723,
+      "status": "ok",
+      "as_of": "2026-12-24",
+      "is_alert": true
+    },
+    {
+      "id": "j_jp10y",
+      "label": "日本10年金利",
+      "tier": 1,
+      "value": 2.64,
+      "chg_5d": -0.029999999999999805,
+      "z_60": null,
+      "status": "stale",
+      "as_of": "2026-11-01",
+      "is_alert": false
+    },
+    {
+      "id": "j_rate_diff_10y",
+      "label": "日米10Y金利差",
+      "tier": 1,
+      "value": 2.43,
+      "chg_5d": 0.05000000000000071,
+      "z_60": 0.7941761239814976,
+      "status": "ok",
+      "as_of": "2026-12-29",
+      "is_alert": false
+    },
+    {
+      "id": "j_wti_jpy",
+      "label": "円建て原油",
+      "tier": 2,
+      "value": 13461.02,
+      "chg_5d": -63.399999999999636,
+      "z_60": -0.9311468923877189,
+      "status": "stale",
+      "as_of": "2026-12-24",
+      "is_alert": false
+    },
+    {
+      "id": "j_nt_ratio",
+      "label": "NT倍率",
+      "tier": 3,
+      "value": null,
+      "chg_5d": null,
+      "z_60": null,
+      "status": "missing",
+      "as_of": null,
+      "is_alert": false
+    },
+    {
+      "id": "j_fut_gap",
+      "label": "夜間先物ギャップ(%)",
+      "tier": 4,
+      "value": null,
+      "chg_5d": null,
+      "z_60": null,
+      "status": "missing",
+      "as_of": null,
+      "is_alert": false
+    },
+    {
+      "id": "j_co_crash_20d",
+      "label": "同時安カウンター(20d)",
+      "tier": 4,
+      "value": null,
+      "chg_5d": null,
+      "z_60": null,
+      "status": "missing",
+      "as_of": null,
+      "is_alert": false
+    }
+  ],
+  "correlations": [
+    {
+      "pair_id": "c_usdjpy_eq",
+      "label": "ドル円 × 日本株",
+      "scope": "individual",
+      "corr_short": null,
+      "corr_base": null,
+      "delta_corr": null,
+      "is_twist": false,
+      "status": "missing",
+      "reason": "stub_missing",
+      "sample_size": {
+        "aligned": 0,
+        "short": 0,
+        "base": 0
+      },
+      "windows": {
+        "short": 20,
+        "base": 60
+      }
+    },
+    {
+      "pair_id": "c_eq_bond",
+      "label": "日本株 × JGB先物",
+      "scope": "individual",
+      "corr_short": null,
+      "corr_base": null,
+      "delta_corr": null,
+      "is_twist": false,
+      "status": "missing",
+      "reason": "stub_missing",
+      "sample_size": {
+        "aligned": 0,
+        "short": 0,
+        "base": 0
+      },
+      "windows": {
+        "short": 20,
+        "base": 60
+      }
+    }
+  ],
+  "ref_metrics": []
+}

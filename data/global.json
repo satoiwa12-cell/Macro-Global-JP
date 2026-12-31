@@ -1,0 +1,174 @@
+{
+  "meta": {
+    "schema_version": "1.0.0-hybrid",
+    "view": "global",
+    "as_of_date": "2026-12-30",
+    "generated_at": "2026-12-31T21:56:10+09:00",
+    "stale_keys": [],
+    "missing_keys": [
+      "g_cu_au",
+      "g_vix_ts"
+    ],
+    "errors": []
+  },
+  "summary": {
+    "regime": "degraded",
+    "score": 55,
+    "propagation_breadth": 0.0,
+    "alert_level": "amber",
+    "degraded": true
+  },
+  "metrics": [
+    {
+      "id": "g_us2y",
+      "label": "米2年金利",
+      "tier": 0,
+      "value": 4.85,
+      "chg_5d": -0.010000000000000675,
+      "z_60": 1.0663649342111237,
+      "status": "ok",
+      "as_of": "2026-12-29",
+      "is_alert": false
+    },
+    {
+      "id": "g_us10y",
+      "label": "米10年金利",
+      "tier": 0,
+      "value": 5.07,
+      "chg_5d": 0.05000000000000071,
+      "z_60": 0.31693042713442127,
+      "status": "ok",
+      "as_of": "2026-12-29",
+      "is_alert": false
+    },
+    {
+      "id": "g_us30y",
+      "label": "米30年金利",
+      "tier": 0,
+      "value": 5.46,
+      "chg_5d": 0.04999999999999982,
+      "z_60": 0.5834653366654706,
+      "status": "ok",
+      "as_of": "2026-12-29",
+      "is_alert": false
+    },
+    {
+      "id": "g_tips10y",
+      "label": "米10年実質金利",
+      "tier": 0,
+      "value": 2.89,
+      "chg_5d": 0.020000000000000018,
+      "z_60": 0.8801976857532042,
+      "status": "ok",
+      "as_of": "2026-12-29",
+      "is_alert": false
+    },
+    {
+      "id": "g_bei10y",
+      "label": "米期待インフレ",
+      "tier": 0,
+      "value": 2.16,
+      "chg_5d": 0.0,
+      "z_60": -0.6838581071851915,
+      "status": "ok",
+      "as_of": "2026-12-30",
+      "is_alert": false
+    },
+    {
+      "id": "g_curve_10_2",
+      "label": "10Y-2Y 傾き",
+      "tier": 0,
+      "value": 0.22000000000000064,
+      "chg_5d": 0.060000000000001386,
+      "z_60": -0.6928650482214265,
+      "status": "ok",
+      "as_of": "2026-12-29",
+      "is_alert": false
+    },
+    {
+      "id": "g_hy_oas",
+      "label": "HY債スプレッド",
+      "tier": 2,
+      "value": 3.51,
+      "chg_5d": -0.06000000000000005,
+      "z_60": 0.2536528366987707,
+      "status": "ok",
+      "as_of": "2026-12-29",
+      "is_alert": false
+    },
+    {
+      "id": "g_cu_au",
+      "label": "銅/金レシオ",
+      "tier": 2,
+      "value": null,
+      "chg_5d": null,
+      "z_60": null,
+      "status": "missing",
+      "as_of": null,
+      "is_alert": false
+    },
+    {
+      "id": "g_vix_ts",
+      "label": "VIX期間構造",
+      "tier": 2,
+      "value": null,
+      "chg_5d": null,
+      "z_60": null,
+      "status": "missing",
+      "as_of": null,
+      "is_alert": false
+    }
+  ],
+  "correlations": [
+    {
+      "pair_id": "c_eq_bond",
+      "label": "株式 × 債券",
+      "scope": "individual",
+      "corr_short": null,
+      "corr_base": null,
+      "delta_corr": null,
+      "is_twist": false,
+      "status": "missing",
+      "reason": "stub_missing",
+      "sample_size": {
+        "aligned": 0,
+        "short": 0,
+        "base": 0
+      },
+      "windows": {
+        "short": 20,
+        "base": 60
+      }
+    },
+    {
+      "pair_id": "c_tips_gold",
+      "label": "実質金利 × 金",
+      "scope": "individual",
+      "corr_short": null,
+      "corr_base": null,
+      "delta_corr": null,
+      "is_twist": false,
+      "status": "missing",
+      "reason": "stub_missing",
+      "sample_size": {
+        "aligned": 0,
+        "short": 0,
+        "base": 0
+      },
+      "windows": {
+        "short": 20,
+        "base": 60
+      }
+    }
+  ],
+  "ref_metrics": [
+    {
+      "id": "ref_net_liq",
+      "label": "ネット流動性(週次)",
+      "value": 6758063.0,
+      "unit": "B",
+      "as_of": "2026-12-23",
+      "status": "stale_ref"
+    }
+  ]
+}
