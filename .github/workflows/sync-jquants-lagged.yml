@@ -2,7 +2,7 @@ name: Sync J-Quants Lagged History
 
 on:
   schedule:
-    - cron: "0 18 * * 0" # 週次（JST 月曜 03:00 目安）
+    - cron: "0 18 * * 0" # JST Mon 03:00
   workflow_dispatch:
     inputs:
       lag_weeks:
