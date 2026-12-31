@@ -27,6 +27,11 @@
         "g_vix": "^VIX",
         "g_vix3m": "^VIX3M"
       },
+      "return_symbols": {
+        "g_eq_ret": "SPY",
+        "g_bond_ret": "TLT",
+        "g_gold_ret": "GLD"
+      },
       "cu_au_multiplier": 1000.0,
       "ref_metrics": [
         { "id": "ref_net_liq", "label": "ネット流動性(週次)", "unit": "B" }
@@ -49,6 +54,11 @@
         "j_crash_gold": "1540.T",
         "j_crash_defense": "7011.T"
       },
+      "return_symbols": {
+        "j_tp_ret": "1306.T",
+        "j_jgb_ret": "2510.T"
+      },
+      "fx_stale_hours": 216.0,
       "jp10y_stale_hours": 2500.0,
       "wti_jpy_stale_calendar_days": 3,
       "ref_metrics": []
