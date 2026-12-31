@@ -33,7 +33,7 @@
       ]
     },
     "jp": {
-      "core_ids": ["j_usdjpy", "j_fut_gap", "j_co_crash_20d"],
+      "core_ids": ["j_usdjpy", "j_co_crash_20d"],
       "breadth_ids": ["j_usdjpy", "j_rate_diff_10y", "j_wti_jpy", "j_nt_ratio", "j_fut_gap", "j_co_crash_20d"],
       "fred_series": {
         "g_us10y": "DGS10",
@@ -42,11 +42,15 @@
         "j_jp10y": "IRLTLT01JPM156N"
       },
       "yahoo_series": {
-        "j_n225": "%5EN225"
+        "j_n225": "%5EN225",
+        "j_topix_etf": "1306.T"
       },
       "jquants_config": {
         "enabled": true,
-        "topix_code": "0000",
+        "lag_weeks": 12,
+        "request_sleep_sec": 1.2,
+        "max_retries": 3,
+        "topix_code": "",
         "basket_codes": ["1306", "1321", "1540", "2510"]
       },
       "jquants_lagged_policy": {
