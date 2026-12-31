@@ -131,8 +131,8 @@
       font-size: 12px;
     }
     details > summary { cursor: pointer; font-size: 13px; color: var(--info); }
-    .err { color: #ffa198; font-size: 13px; margin-top: 6px; }
-    .ok-msg { color: #7ee787; font-size: 13px; margin-top: 6px; }
+    .err { color: #ffa198; font-size: 13px; margin-top: 6px; word-break: break-word; }
+    .ok-msg { color: #7ee787; font-size: 13px; margin-top: 6px; word-break: break-word; }
     .twist { border-left: 4px solid var(--bad); }
     .corr-stale { border-left: 4px solid var(--amber); }
     .corr-missing { border-left: 4px solid #637488; opacity: 0.9; }
@@ -304,6 +304,23 @@
 
   <script>
     (() => {
+      function showFatalError(prefix, err) {
+        const el = document.getElementById("ioMsg");
+        if (!el) return;
+        const msg = err && typeof err === "object"
+          ? `${err.name || "Error"}: ${err.message || String(err)}`
+          : String(err);
+        el.className = "err";
+        el.textContent = `${prefix}: ${msg}`;
+      }
+
+      window.addEventListener("error", (e) => {
+        showFatalError(`ERR @${e.lineno || 0}:${e.colno || 0}`, e.error || e.message);
+      });
+      window.addEventListener("unhandledrejection", (e) => {
+        showFatalError("PROMISE", e.reason);
+      });
+
       const GAS_ENDPOINT_URL = "";
       const GAS_URL_STORAGE_KEY = "macro_gas_endpoint_url_v1";
       const STORAGE_KEYS = {
@@ -404,7 +421,7 @@
         { id: "kpi_j_wti_jpy", category: "jp_kpi", catLabel: "JP 主軸指標", term: "円建て原油（j_wti_jpy）", shortNote: "コストプッシュ圧", meaning: "為替を加味した円換算原油価格。国内の仕入れコスト・インフレ圧力を測る。", patterns: "許容圏（Z60<1.5）／ コスト増警戒（Z60>=1.5）", thresholds: "例：Z60>=1.5 なら、燃料コスト増が重荷になる業種（空運・陸運・化学・食品等）のロットを抑え、保有中のポジションは利確ラインを引き上げる。", rationale: "為替込みの国内コスト圧を定量化するため。", caveat: "5d は円差。ドル円・WTI 原油のどちらが主因かも確認する。" },
         { id: "kpi_j_nt_ratio", category: "jp_kpi", catLabel: "JP 主軸指標", term: "NT倍率（j_nt_ratio）", shortNote: "大型偏重/広範買い", meaning: "日経平均 ÷ TOPIX の相対強弱。指数上昇の「幅（広さ）」を確認する。", patterns: "上昇＝大型・値がさ主導 ／ 低下＝TOPIX・広範買い", thresholds: "例：|Z60|>=1.5 で極端に大型偏重しているときは、指数全体の強さを過信せず、個別銘柄の流動性・ロットを絞る。低下基調では中小型・内需の逆指値管理を徹底。", rationale: "一部の値がさ株だけで指数が押し上げられていないかを見分けるため。", caveat: "5d は比率差。" },
         { id: "kpi_j_fut_gap", category: "jp_kpi", catLabel: "JP 主軸指標", term: "夜間先物ギャップ（j_fut_gap）", shortNote: "寄り前乖離・ラグ注意", meaning: "夜間先物ギャップ（%）。寄り付き前の需給ショックや未接続状態を映す。", patterns: "ok ／ stale ／ missing", thresholds: "例：|gap|>=1.5% なら寄り付き直後のロットを50%以下に抑制。missing 時は未設定枠として扱い、単独でパニック売りをしない。", rationale: "海外市場の変動が日本株の寄り付きに与える衝撃を把握するため。", caveat: "時間帯やフィード設定で stale / missing になる。" },
-        { id="kpi_j_co_crash_20d", category: "jp_kpi", catLabel: "JP 主軸指標", term: "同時安カウンター（j_co_crash_20d）", shortNote: "分散不全日数（累積）", meaning: "直近20営業日の同時安累積日数。市場全体のストレス蓄積度を見る。", patterns: "0-3 低位 ／ 4-6 注意 ／ 7-8+ 警戒・高ストレス", thresholds: "例：5日以上でロット抑制・新規慎重、7〜8日以上ならキャッシュ比率引き上げ・逆指値厳格化（建値〜直近安値割れ即撤退）。", rationale: "単日の下落ではなく、20日間の累積で分散不全の深さを測るため。", caveat: "5d は日数差。整数表示で読む。" }
+        { id: "kpi_j_co_crash_20d", category: "jp_kpi", catLabel: "JP 主軸指標", term: "同時安カウンター（j_co_crash_20d）", shortNote: "分散不全日数（累積）", meaning: "直近20営業日の同時安累積日数。市場全体のストレス蓄積度を見る。", patterns: "0-3 低位 ／ 4-6 注意 ／ 7-8+ 警戒・高ストレス", thresholds: "例：5日以上でロット抑制・新規慎重、7〜8日以上ならキャッシュ比率引き上げ・逆指値厳格化（建値〜直近安値割れ即撤退）。", rationale: "単日の下落ではなく、20日間の累積で分散不全の深さを測るため。", caveat: "5d は日数差。整数表示で読む。" }
       ];
 
       const METRIC_GLOSSARY_MAP = {
@@ -707,6 +724,7 @@
           });
 
           const listEl = document.getElementById("glossaryList");
+          if (!listEl) return;
           if (!filtered.length) {
             listEl.innerHTML = `<div class="sub">該当する用語がありません。</div>`;
             return;
@@ -755,10 +773,11 @@
         },
         renderTabs() {
           const isGlossary = activeTab === "glossary";
-          document.getElementById("viewDataPanel").classList.toggle("hidden", isGlossary);
-          document.getElementById("glossaryPanel").classList.toggle("hidden", !isGlossary);
+          document.getElementById("viewDataPanel")?.classList.toggle("hidden", isGlossary);
+          document.getElementById("glossaryPanel")?.classList.toggle("hidden", !isGlossary);
           ["global", "jp", "glossary"].forEach(t => {
             const btn = document.getElementById(t === "global" ? "tabGlobal" : t === "jp" ? "tabJp" : "tabGlossary");
+            if (!btn) return;
             const active = activeTab === t;
             btn.classList.toggle("active", active);
             btn.setAttribute("aria-selected", String(active));
@@ -766,14 +785,22 @@
         },
         renderView(view, syncTextarea = true) {
           const state = states[view];
+          if (!state) return;
           const mod = view === "jp" ? JpAnalysisMod : GlobalAnalysisMod;
-          const { meta, summary, metrics, correlations, ref_metrics } = state;
-          const staleText = meta.stale_keys.length ? meta.stale_keys.join(", ") : "なし";
-          const missText = meta.missing_keys.length ? meta.missing_keys.join(", ") : "なし";
+          const meta = state.meta || {};
+          const summary = state.summary || {};
+          const metrics = Array.isArray(state.metrics) ? state.metrics : [];
+          const correlations = Array.isArray(state.correlations) ? state.correlations : [];
+          const ref_metrics = Array.isArray(state.ref_metrics) ? state.ref_metrics : [];
+          const staleKeys = Array.isArray(meta.stale_keys) ? meta.stale_keys : [];
+          const missingKeys = Array.isArray(meta.missing_keys) ? meta.missing_keys : [];
+          const errors = Array.isArray(meta.errors) ? meta.errors : [];
+          const staleText = staleKeys.length ? staleKeys.join(", ") : "なし";
+          const missText = missingKeys.length ? missingKeys.join(", ") : "なし";
 
           document.getElementById("freshnessBand").innerHTML = `
             <div class="row">
-              <div><strong>[${view.toUpperCase()}] 基準日:</strong> ${esc(meta.as_of_date)} / <strong>生成:</strong> ${esc(meta.generated_at)}</div>
+              <div><strong>[${view.toUpperCase()}] 基準日:</strong> ${esc(meta.as_of_date || "-")} / <strong>生成:</strong> ${esc(meta.generated_at || "-")}</div>
               <span class="badge ${badgeCls(summary.degraded ? "amber" : "ok")}">${summary.degraded ? "DEGRADED / 慎重" : "NORMAL"}</span>
             </div>
             <div class="sub" style="margin-top:6px;">
@@ -783,18 +810,18 @@
               <span>欠損あり=取得/未設定確認 ／ 週次ref=日次判定除外</span>
               <button type="button" class="g-link" data-jump-glossary="sys_status_rules">ステータス定義へ</button>
             </div>
-            ${meta.errors.length ? `<div class="err">取得警告: ${meta.errors.map(e => esc(`${e.source}:${e.code}`)).join(" / ")}</div>` : ""}
+            ${errors.length ? `<div class="err">取得警告: ${errors.map(e => esc(typeof e === "string" ? e : `${e?.source || "src"}:${e?.code || "WARN"}`)).join(" / ")}</div>` : ""}
           `;
 
           document.getElementById("summaryCard").innerHTML = `
             <div class="row">
               <div>
                 <div class="k" style="color:var(--muted);font-size:12px;">REGIME / SCORE</div>
-                <div style="font-size:22px;font-weight:700;">${esc(String(summary.regime).toUpperCase())} <span style="font-size:15px;color:var(--muted);">(${summary.score ?? "N/A"})</span></div>
+                <div style="font-size:22px;font-weight:700;">${esc(String(summary.regime || "degraded").toUpperCase())} <span style="font-size:15px;color:var(--muted);">(${summary.score ?? "N/A"})</span></div>
               </div>
-              <span class="badge ${badgeCls(summary.alert_level)}">ALERT: ${esc(String(summary.alert_level).toUpperCase())}</span>
+              <span class="badge ${badgeCls(summary.alert_level)}">ALERT: ${esc(String(summary.alert_level || "amber").toUpperCase())}</span>
             </div>
-            <div class="sub" style="margin-top:6px;">波及一致率: ${summary.propagation_breadth !== null ? `${Math.round(summary.propagation_breadth * 100)}%` : "N/A"} ｜ スキーマ: ${esc(meta.schema_version)}</div>
+            <div class="sub" style="margin-top:6px;">波及一致率: ${isFiniteNum(summary.propagation_breadth) ? `${Math.round(summary.propagation_breadth * 100)}%` : "N/A"} ｜ スキーマ: ${esc(meta.schema_version || "unknown")}</div>
             <div class="mini-note">
               <span>0-39%分断 / 40-69%遷移 / 70%+一致（欠損時は参考）</span>
               <button type="button" class="g-link" data-jump-glossary="sys_breadth">波及一致率の閾値へ</button>
@@ -878,6 +905,7 @@
 
       function setMsg(text, isOk = false) {
         const el = document.getElementById("ioMsg");
+        if (!el) return;
         el.className = isOk ? "ok-msg" : "err";
         el.textContent = text;
       }
@@ -890,8 +918,12 @@
         }
         states[view] = res.data;
         StorageMod.save(view, res.data);
-        UIMod.renderView(view, true);
-        setMsg(msg || "反映完了", true);
+        try {
+          UIMod.renderView(view, true);
+          setMsg(msg || "反映完了", true);
+        } catch (err) {
+          showFatalError(`RENDER(${view.toUpperCase()})`, err);
+        }
       }
 
       function getEffectiveEndpoint() {
@@ -951,14 +983,14 @@
 
         activeTab = nextTab;
         glossaryFocusId = nextTab === "glossary" ? targetGlossaryId : null;
-        UIMod.renderTabs();
+        try { UIMod.renderTabs(); } catch (err) { showFatalError("TABS", err); }
         setMsg("", true);
 
         if (nextTab === "glossary") {
-          UIMod.renderGlossary(false, Boolean(targetGlossaryId));
+          try { UIMod.renderGlossary(false, Boolean(targetGlossaryId)); } catch (err) { showFatalError("GLOSSARY", err); }
           if (!targetGlossaryId) window.scrollTo({ top: 0, behavior: "auto" });
         } else if (nextTab === "global" || nextTab === "jp") {
-          UIMod.renderView(nextTab, true);
+          try { UIMod.renderView(nextTab, true); } catch (err) { showFatalError(`VIEW(${nextTab})`, err); }
           if (restoreScroll) {
             restoreScrollOnce(scrollPositions[nextTab]);
           } else {
@@ -967,118 +999,130 @@
         }
       }
 
-      document.addEventListener("click", (ev) => {
-        const btn = ev.target.closest("[data-jump-glossary]");
-        if (!btn) return;
-        switchTab("glossary", btn.getAttribute("data-jump-glossary"));
-      });
-
-      document.getElementById("backToOriginBtn").addEventListener("click", () => {
-        switchTab(lastDataTab, null, { restoreScroll: true });
-      });
-      document.getElementById("glossaryList").addEventListener("click", (ev) => {
-        const backBtn = ev.target.closest("[data-glossary-back]");
-        if (!backBtn) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        switchTab(lastDataTab, null, { restoreScroll: true });
-      });
-      document.getElementById("backGlobalBtn").addEventListener("click", () => {
-        switchTab("global", null, { restoreScroll: false });
-      });
-      document.getElementById("backJpBtn").addEventListener("click", () => {
-        switchTab("jp", null, { restoreScroll: false });
-      });
-
-      document.getElementById("glossarySearch").addEventListener("input", () => UIMod.renderGlossary(false, false));
-      document.getElementById("glossaryCategory").addEventListener("change", () => UIMod.renderGlossary(false, false));
-      document.getElementById("expandAllGlossaryBtn").addEventListener("click", () => UIMod.renderGlossary(true, false));
-      document.getElementById("collapseAllGlossaryBtn").addEventListener("click", () => {
-        glossaryFocusId = null;
-        UIMod.renderGlossary(false, false);
-      });
-
-      document.getElementById("tabGlobal").addEventListener("click", () => switchTab("global"));
-      document.getElementById("tabJp").addEventListener("click", () => switchTab("jp"));
-      document.getElementById("tabGlossary").addEventListener("click", () => switchTab("glossary"));
-
-      document.getElementById("saveUrlBtn").addEventListener("click", () => {
-        const saved = EndpointMod.save(document.getElementById("gasUrlInput").value);
-        if (!saved.ok) {
-          setMsg("有効な https:// の /exec URL を入力してください（既存表示を維持）", false);
-          return;
-        }
-        document.getElementById("gasUrlInput").value = saved.url;
-        setMsg("GAS URL を保存しました", true);
-      });
-      document.getElementById("clearUrlBtn").addEventListener("click", () => {
-        EndpointMod.clear();
-        document.getElementById("gasUrlInput").value = EndpointMod.normalize(GAS_ENDPOINT_URL);
-        setMsg("保存済み GAS URL を消去しました", true);
-      });
-      document.getElementById("syncGasBtn").addEventListener("click", () => {
-        if (activeTab !== "glossary") syncFromGas(activeTab, { silentOnMissingStatic: false });
-      });
-      document.getElementById("applyJsonBtn").addEventListener("click", () => {
-        if (activeTab === "glossary") return;
-        const rawText = document.getElementById("jsonInput").value.trim();
-        try {
-          applyState(activeTab, JSON.parse(rawText), `${activeTab.toUpperCase()} 手貼りJSONを反映・保存しました`);
-        } catch (e) {
-          setMsg(`JSONパースエラー（既存表示を維持）: ${e.message}`, false);
-        }
-      });
-      document.getElementById("formatJsonBtn").addEventListener("click", () => {
-        const ta = document.getElementById("jsonInput");
-        try {
-          ta.value = JSON.stringify(JSON.parse(ta.value.trim()), null, 2);
-          setMsg("JSONを整形しました", true);
-        } catch (e) {
-          setMsg(`整形不可: ${e.message}`, false);
-        }
-      });
-      document.getElementById("restoreLastBtn").addEventListener("click", () => {
-        if (activeTab === "glossary") return;
-        states[activeTab] = StorageMod.load(activeTab) || states[activeTab];
-        UIMod.renderView(activeTab, true);
-        setMsg(`${activeTab.toUpperCase()} 直前有効JSONを復元しました`, true);
-      });
-      document.getElementById("loadSampleBtn").addEventListener("click", () => {
-        if (activeTab !== "glossary") applyState(activeTab, SAMPLES[activeTab], `${activeTab.toUpperCase()} 内蔵サンプルへ戻しました`);
-      });
-      document.getElementById("clearCacheBtn").addEventListener("click", () => {
-        if (activeTab === "glossary") return;
-        StorageMod.clear(activeTab);
-        states[activeTab] = SAMPLES[activeTab];
-        UIMod.renderView(activeTab, true);
-        setMsg(`${activeTab.toUpperCase()} localStorage を消去しました`, true);
-      });
-      document.getElementById("fileInput").addEventListener("change", (ev) => {
-        if (activeTab === "glossary") return;
-        const f = ev.target.files?.[0];
-        if (!f) return;
-        f.text().then(t => applyState(activeTab, JSON.parse(t.trim()), `読込完了: ${f.name}`)).catch(e => {
-          setMsg(`読込エラー: ${e.message}`, false);
+      try {
+        document.addEventListener("click", (ev) => {
+          const btn = ev.target.closest("[data-jump-glossary]");
+          if (!btn) return;
+          switchTab("glossary", btn.getAttribute("data-jump-glossary"));
         });
-      });
 
-      document.getElementById("gasUrlInput").value = EndpointMod.load();
-      states.global = StorageMod.load("global") || SAMPLES.global;
-      states.jp = StorageMod.load("jp") || SAMPLES.jp;
-      UIMod.renderGlossary(false, false);
-      UIMod.renderTabs();
-      UIMod.renderView("global", true);
+        document.getElementById("backToOriginBtn")?.addEventListener("click", () => {
+          switchTab(lastDataTab, null, { restoreScroll: true });
+        });
+        document.getElementById("glossaryList")?.addEventListener("click", (ev) => {
+          const backBtn = ev.target.closest("[data-glossary-back]");
+          if (!backBtn) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          switchTab(lastDataTab, null, { restoreScroll: true });
+        });
+        document.getElementById("backGlobalBtn")?.addEventListener("click", () => {
+          switchTab("global", null, { restoreScroll: false });
+        });
+        document.getElementById("backJpBtn")?.addEventListener("click", () => {
+          switchTab("jp", null, { restoreScroll: false });
+        });
+
+        document.getElementById("glossarySearch")?.addEventListener("input", () => UIMod.renderGlossary(false, false));
+        document.getElementById("glossaryCategory")?.addEventListener("change", () => UIMod.renderGlossary(false, false));
+        document.getElementById("expandAllGlossaryBtn")?.addEventListener("click", () => UIMod.renderGlossary(true, false));
+        document.getElementById("collapseAllGlossaryBtn")?.addEventListener("click", () => {
+          glossaryFocusId = null;
+          UIMod.renderGlossary(false, false);
+        });
+
+        document.getElementById("tabGlobal")?.addEventListener("click", () => switchTab("global"));
+        document.getElementById("tabJp")?.addEventListener("click", () => switchTab("jp"));
+        document.getElementById("tabGlossary")?.addEventListener("click", () => switchTab("glossary"));
+
+        document.getElementById("saveUrlBtn")?.addEventListener("click", () => {
+          const saved = EndpointMod.save(document.getElementById("gasUrlInput").value);
+          if (!saved.ok) {
+            setMsg("有効な https:// の /exec URL を入力してください（既存表示を維持）", false);
+            return;
+          }
+          document.getElementById("gasUrlInput").value = saved.url;
+          setMsg("GAS URL を保存しました", true);
+        });
+        document.getElementById("clearUrlBtn")?.addEventListener("click", () => {
+          EndpointMod.clear();
+          document.getElementById("gasUrlInput").value = EndpointMod.normalize(GAS_ENDPOINT_URL);
+          setMsg("保存済み GAS URL を消去しました", true);
+        });
+        document.getElementById("syncGasBtn")?.addEventListener("click", () => {
+          if (activeTab !== "glossary") syncFromGas(activeTab, { silentOnMissingStatic: false });
+        });
+        document.getElementById("applyJsonBtn")?.addEventListener("click", () => {
+          if (activeTab === "glossary") return;
+          const rawText = document.getElementById("jsonInput").value.trim();
+          try {
+            applyState(activeTab, JSON.parse(rawText), `${activeTab.toUpperCase()} 手貼りJSONを反映・保存しました`);
+          } catch (e) {
+            setMsg(`JSONパースエラー（既存表示を維持）: ${e.message}`, false);
+          }
+        });
+        document.getElementById("formatJsonBtn")?.addEventListener("click", () => {
+          const ta = document.getElementById("jsonInput");
+          try {
+            ta.value = JSON.stringify(JSON.parse(ta.value.trim()), null, 2);
+            setMsg("JSONを整形しました", true);
+          } catch (e) {
+            setMsg(`整形不可: ${e.message}`, false);
+          }
+        });
+        document.getElementById("restoreLastBtn")?.addEventListener("click", () => {
+          if (activeTab === "glossary") return;
+          states[activeTab] = StorageMod.load(activeTab) || states[activeTab];
+          UIMod.renderView(activeTab, true);
+          setMsg(`${activeTab.toUpperCase()} 直前有効JSONを復元しました`, true);
+        });
+        document.getElementById("loadSampleBtn")?.addEventListener("click", () => {
+          if (activeTab !== "glossary") applyState(activeTab, SAMPLES[activeTab], `${activeTab.toUpperCase()} 内蔵サンプルへ戻しました`);
+        });
+        document.getElementById("clearCacheBtn")?.addEventListener("click", () => {
+          if (activeTab === "glossary") return;
+          StorageMod.clear(activeTab);
+          states[activeTab] = SAMPLES[activeTab];
+          UIMod.renderView(activeTab, true);
+          setMsg(`${activeTab.toUpperCase()} localStorage を消去しました`, true);
+        });
+        document.getElementById("fileInput")?.addEventListener("change", (ev) => {
+          if (activeTab === "glossary") return;
+          const f = ev.target.files?.[0];
+          if (!f) return;
+          f.text().then(t => applyState(activeTab, JSON.parse(t.trim()), `読込完了: ${f.name}`)).catch(e => {
+            setMsg(`読込エラー: ${e.message}`, false);
+          });
+        });
+      } catch (err) {
+        showFatalError("BIND", err);
+      }
+
+      try {
+        const gasInput = document.getElementById("gasUrlInput");
+        if (gasInput) gasInput.value = EndpointMod.load();
+        states.global = StorageMod.load("global") || SAMPLES.global;
+        states.jp = StorageMod.load("jp") || SAMPLES.jp;
+        UIMod.renderGlossary(false, false);
+        UIMod.renderTabs();
+        UIMod.renderView("global", true);
+      } catch (err) {
+        showFatalError("INIT", err);
+      }
 
       Promise.allSettled([
         syncFromGas("global", { silentOnMissingStatic: true }),
         syncFromGas("jp", { silentOnMissingStatic: true })
       ]).then(() => {
         if (activeTab === "global" || activeTab === "jp") {
-          UIMod.renderView(activeTab, true);
+          try {
+            UIMod.renderView(activeTab, true);
+          } catch (err) {
+            showFatalError("SYNC_RENDER", err);
+          }
         }
       });
     })();
   </script>
 </body>
 </html>
-
