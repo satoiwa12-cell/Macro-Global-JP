@@ -3,7 +3,7 @@
     "schema_version": "1.0.0-hybrid",
     "view": "global",
     "as_of_date": "2026-12-31",
-    "generated_at": "2026-12-31T23:43:15+09:00",
+    "generated_at": "2027-01-01T00:07:19+09:00",
     "stale_keys": [],
     "missing_keys": [],
     "errors": []
@@ -108,11 +108,11 @@
       "id": "g_vix_ts",
       "label": "VIX期間構造",
       "tier": 2,
-      "value": 0.8797,
-      "chg_5d": 0.017800000000000038,
-      "z_60": -0.7747117892575934,
+      "value": 0.9068,
+      "chg_5d": 0.08840000000000003,
+      "z_60": -0.4232440536368625,
       "status": "ok",
-      "as_of": "2026-12-30",
+      "as_of": "2026-12-31",
       "is_alert": false
     }
   ],
@@ -121,16 +121,16 @@
       "pair_id": "c_eq_bond",
       "label": "株式 × 債券",
       "scope": "individual",
-      "corr_short": null,
-      "corr_base": null,
-      "delta_corr": null,
+      "corr_short": -0.6551626380662551,
+      "corr_base": -0.31228210975277915,
+      "delta_corr": -0.34288052831347593,
       "is_twist": false,
-      "status": "missing",
-      "reason": "stub_missing",
+      "status": "ok",
+      "reason": "ok",
       "sample_size": {
-        "aligned": 0,
-        "short": 0,
-        "base": 0
+        "aligned": 299,
+        "short": 20,
+        "base": 60
       },
       "windows": {
         "short": 20,
@@ -141,16 +141,16 @@
       "pair_id": "c_tips_gold",
       "label": "実質金利 × 金",
       "scope": "individual",
-      "corr_short": null,
-      "corr_base": null,
-      "delta_corr": null,
+      "corr_short": -0.07610157704675496,
+      "corr_base": 0.053912117375393996,
+      "delta_corr": -0.13001369442214897,
       "is_twist": false,
-      "status": "missing",
-      "reason": "stub_missing",
+      "status": "ok",
+      "reason": "ok",
       "sample_size": {
-        "aligned": 0,
-        "short": 0,
-        "base": 0
+        "aligned": 294,
+        "short": 20,
+        "base": 60
       },
       "windows": {
         "short": 20,

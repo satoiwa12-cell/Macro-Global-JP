@@ -3,7 +3,7 @@
     "schema_version": "1.0.0-hybrid",
     "view": "jp",
     "as_of_date": "2026-12-31",
-    "generated_at": "2026-12-31T23:43:15+09:00",
+    "generated_at": "2027-01-01T00:07:19+09:00",
     "stale_keys": [],
     "missing_keys": [
       "j_fut_gap"
@@ -22,9 +22,9 @@
       "id": "j_usdjpy",
       "label": "ドル円",
       "tier": 1,
-      "value": 162.74,
-      "chg_5d": 0.8500000000000227,
-      "z_60": 1.9125660075051616,
+      "value": 162.75,
+      "chg_5d": 0.8600000000000136,
+      "z_60": 1.9182433451980512,
       "status": "ok",
       "as_of": "2026-12-31",
       "is_alert": true
@@ -101,16 +101,16 @@
       "pair_id": "c_usdjpy_eq",
       "label": "ドル円 × 日本株",
       "scope": "individual",
-      "corr_short": null,
-      "corr_base": null,
-      "delta_corr": null,
+      "corr_short": 0.09244962701881078,
+      "corr_base": 0.20632025790562045,
+      "delta_corr": -0.11387063088680967,
       "is_twist": false,
-      "status": "missing",
-      "reason": "stub_missing",
+      "status": "ok",
+      "reason": "ok",
       "sample_size": {
-        "aligned": 0,
-        "short": 0,
-        "base": 0
+        "aligned": 279,
+        "short": 20,
+        "base": 60
       },
       "windows": {
         "short": 20,
@@ -121,16 +121,16 @@
       "pair_id": "c_eq_bond",
       "label": "日本株 × JGB先物",
       "scope": "individual",
-      "corr_short": null,
-      "corr_base": null,
-      "delta_corr": null,
+      "corr_short": -0.17018266123252082,
+      "corr_base": -0.4012313626183833,
+      "delta_corr": 0.2310487013858625,
       "is_twist": false,
-      "status": "missing",
-      "reason": "stub_missing",
+      "status": "ok",
+      "reason": "ok",
       "sample_size": {
-        "aligned": 0,
-        "short": 0,
-        "base": 0
+        "aligned": 298,
+        "short": 20,
+        "base": 60
       },
       "windows": {
         "short": 20,
