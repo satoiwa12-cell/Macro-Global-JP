@@ -1,1 +1,91 @@
+name: Update Macro JSON
 
+on:
+  schedule:
+    - cron: "30 22 * * 1-5" # JST 07:30（US引け後目安）
+    - cron: "30 12 * * 1-5" # JST 21:30（JP/欧州確認目安）
+  workflow_dispatch:
+    inputs:
+      view:
+        description: "global | jp | all"
+        required: false
+        default: "all"
+
+concurrency:
+  group: macro-daily-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build macro envelopes
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          TARGET_VIEW: ${{ inputs.view || 'all' }}
+        run: |
+          python scripts/build_macro_json.py \
+            --view "$TARGET_VIEW" \
+            --config config/macro_config.json \
+            --out-dir data
+
+      - name: Validate envelopes
+        run: |
+          python scripts/validate_envelope.py data/global.json global
+          python scripts/validate_envelope.py data/jp.json jp
+
+      - name: Commit only when substantive data changed
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+
+          def strip_generated_at(path: str):
+              p = Path(path)
+              if not p.exists():
+                  return None
+              obj = json.loads(p.read_text(encoding="utf-8"))
+              meta = obj.get("meta")
+              if isinstance(meta, dict):
+                  meta.pop("generated_at", None)
+              return obj
+
+          changed = False
+          for f in ("data/global.json", "data/jp.json"):
+              head_txt = subprocess.run(
+                  ["git", "show", f"HEAD:{f}"],
+                  capture_output=True, text=True
+              )
+              cur = strip_generated_at(f)
+              if head_txt.returncode != 0 or cur is None:
+                  changed = True
+                  break
+              prev = json.loads(head_txt.stdout)
+              if isinstance(prev.get("meta"), dict):
+                  prev["meta"].pop("generated_at", None)
+              if cur != prev:
+                  changed = True
+                  break
+
+          Path("changed.flag").write_text("1" if changed else "0", encoding="utf-8")
+          PY
+          if [ "$(cat changed.flag)" != "1" ]; then
+            echo "No substantive data changes. Skipping commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/global.json data/jp.json
+          git commit -m "chore(data): update global/jp macro envelopes"
+          git push
