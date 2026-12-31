@@ -2,8 +2,8 @@ name: Update Macro JSON
 
 on:
   schedule:
-    - cron: "30 22 * * 1-5" # JST 07:30（US引け後目安）
-    - cron: "30 12 * * 1-5" # JST 21:30（JP/欧州確認目安）
+    - cron: "30 22 * * 1-5" # JST 07:30
+    - cron: "30 12 * * 1-5" # JST 21:30
   workflow_dispatch:
     inputs:
       view:
