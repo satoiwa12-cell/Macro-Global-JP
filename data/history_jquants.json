@@ -4,7 +4,7 @@
     "isolated_from_daily_score": true,
     "lag_weeks_min": 12,
     "cutoff_date": "2026-10-08",
-    "generated_at": "2026-12-31T22:17:11+09:00",
+    "generated_at": "2026-12-31T22:26:26+09:00",
     "status": "ok"
   },
   "series": {
