@@ -135,6 +135,28 @@ def fetch_yahoo_chart_series(symbol: str, now_jst: datetime, stale_hours: float)
         return {"points": [], "status": "missing", "asOf": None, "error": f"YAHOO_ERR:{symbol}:{exc}"}
 
 
+def to_return_series(px_entry: dict[str, Any], now_jst: datetime, stale_hours: float) -> dict[str, Any]:
+    pts = sorted(
+        [p for p in px_entry.get("points", []) if is_finite_num(p.get("value")) and p["value"] > 0],
+        key=lambda p: str(p["date"]),
+    )
+    if len(pts) < 2:
+        return {"points": [], "status": "missing", "asOf": None, "error": px_entry.get("error") or "return_empty"}
+    rets: list[dict[str, Any]] = []
+    for i in range(1, len(pts)):
+        prev_v, cur_v = pts[i - 1]["value"], pts[i]["value"]
+        rets.append({"date": pts[i]["date"], "value": (cur_v / prev_v) - 1.0})
+    trimmed = rets[-300:]
+    as_of = trimmed[-1]["date"]
+    is_ok = px_entry.get("status") == "ok"
+    return {
+        "points": trimmed,
+        "status": eval_freshness(as_of, now_jst, stale_hours) if is_ok else "stale",
+        "asOf": as_of,
+        "error": None,
+    }
+
+
 def build_ratio_series(
     num_entry: dict[str, Any],
     den_entry: dict[str, Any],
@@ -420,7 +442,8 @@ def build_view_envelope(
             }
         series_map[mid] = entry
 
-    for idx, (mid, sym) in enumerate(vcfg.get("yahoo_series", {}).items()):
+    yahoo_items = list(vcfg.get("yahoo_series", {}).items())
+    for idx, (mid, sym) in enumerate(yahoo_items):
         if idx > 0:
             time.sleep(0.25)
         stale_h = 120.0 if view == "jp" else 168.0
@@ -428,6 +451,15 @@ def build_view_envelope(
         if entry["error"]:
             errors.append({"source": f"YAHOO:{sym}", "code": "FETCH_WARN", "message": entry["error"]})
         series_map[mid] = entry
+
+    ret_stale_h = 168.0 if view == "jp" else 168.0
+    for idx, (ret_id, sym) in enumerate(vcfg.get("return_symbols", {}).items()):
+        if yahoo_items or idx > 0:
+            time.sleep(0.25)
+        px_entry = fetch_yahoo_chart_series(sym, now_jst, ret_stale_h)
+        if px_entry["error"]:
+            errors.append({"source": f"YAHOO:{sym}", "code": "FETCH_WARN", "message": px_entry["error"]})
+        series_map[ret_id] = to_return_series(px_entry, now_jst, ret_stale_h)
 
     if view == "global":
         build_derived_global(series_map, vcfg, now_jst, errors)
