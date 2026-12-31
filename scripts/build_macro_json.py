@@ -202,6 +202,35 @@ def calc_pearson(pairs: list[tuple[float, float]]) -> float | None:
     return (num / den) if den else None
 
 
+def merge_usdjpy_with_fallback(
+    fred_entry: dict[str, Any],
+    fx_entry: dict[str, Any],
+    now_jst: datetime,
+    stale_hours: float,
+) -> dict[str, Any]:
+    base_pts = fred_entry.get("points", [])
+    fx_pts = fx_entry.get("points", [])
+    if not fx_pts:
+        return fred_entry
+    by_date = {p["date"]: p["value"] for p in base_pts if is_finite_num(p.get("value"))}
+    last_fred_date = base_pts[-1]["date"] if base_pts else ""
+    for p in fx_pts:
+        if not is_finite_num(p.get("value")):
+            continue
+        if p["date"] not in by_date or p["date"] > last_fred_date:
+            by_date[p["date"]] = round(p["value"] * 100) / 100
+    merged = [{"date": k, "value": by_date[k]} for k in sorted(by_date.keys())][-300:]
+    if not merged:
+        return fred_entry
+    as_of = merged[-1]["date"]
+    return {
+        "points": merged,
+        "status": eval_freshness(as_of, now_jst, stale_hours),
+        "asOf": as_of,
+        "error": None,
+    }
+
+
 def build_derived_global(
     series_map: dict[str, dict[str, Any]],
     vcfg: dict[str, Any],
@@ -238,9 +267,18 @@ def build_derived_global(
 
 def build_derived_jp(
     series_map: dict[str, dict[str, Any]],
+    vcfg: dict[str, Any],
     now_jst: datetime,
     errors: list[dict[str, str]],
 ) -> None:
+    fx_stale_h = float(vcfg.get("fx_stale_hours", 216.0))
+    series_map["j_usdjpy"] = merge_usdjpy_with_fallback(
+        series_map.get("j_usdjpy", {"points": [], "status": "missing", "asOf": None}),
+        series_map.get("j_usdjpy_fx", {"points": [], "status": "missing", "asOf": None}),
+        now_jst,
+        fx_stale_h,
+    )
+
     us10 = series_map.get("g_us10y", {}).get("points", [])
     jp10 = sorted(series_map.get("j_jp10y", {}).get("points", []), key=lambda p: p["date"])
     diff: list[dict[str, Any]] = []
@@ -366,8 +404,9 @@ def build_view_envelope(
     series_map: dict[str, dict[str, Any]] = {}
     errors: list[dict[str, str]] = []
 
+    jp10y_stale_h = float(vcfg.get("jp10y_stale_hours", 2500.0))
     for mid, fred_id in vcfg.get("fred_series", {}).items():
-        stale_h = 1200.0 if mid == "j_jp10y" else (240.0 if mid == "ref_net_liq" else 216.0 if view == "jp" else 168.0)
+        stale_h = jp10y_stale_h if mid == "j_jp10y" else (240.0 if mid == "ref_net_liq" else 216.0 if view == "jp" else 168.0)
         entry = fetch_fred_series(fred_id, fred_api_key, now_jst, stale_h)
         if entry["error"]:
             errors.append({"source": f"FRED:{fred_id}", "code": "FETCH_WARN", "message": entry["error"]})
@@ -408,7 +447,7 @@ def build_view_envelope(
             ("c_tips_gold", "実質金利 × 金", "g_tips10y", "g_gold_ret"),
         ]
     else:
-        build_derived_jp(series_map, now_jst, errors)
+        build_derived_jp(series_map, vcfg, now_jst, errors)
         metric_specs = [
             ("j_usdjpy", "ドル円", 1, "abs"),
             ("j_jp10y", "日本10年金利", 1, "abs"),
