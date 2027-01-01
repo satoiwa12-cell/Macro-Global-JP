@@ -2,9 +2,11 @@
   "meta": {
     "schema_version": "1.0.0-hybrid",
     "view": "jp",
-    "as_of_date": "2026-12-31",
-    "generated_at": "2027-01-01T00:07:19+09:00",
-    "stale_keys": [],
+    "as_of_date": "2027-01-01",
+    "generated_at": "2027-01-01T21:37:51+09:00",
+    "stale_keys": [
+      "j_wti_jpy"
+    ],
     "missing_keys": [
       "j_fut_gap"
     ],
@@ -22,11 +24,11 @@
       "id": "j_usdjpy",
       "label": "ドル円",
       "tier": 1,
-      "value": 162.75,
-      "chg_5d": 0.8600000000000136,
-      "z_60": 1.9182433451980512,
+      "value": 162.55,
+      "chg_5d": 0.7199999999999989,
+      "z_60": 1.7298519404079946,
       "status": "ok",
-      "as_of": "2026-12-31",
+      "as_of": "2027-01-01",
       "is_alert": true
     },
     {
@@ -44,11 +46,11 @@
       "id": "j_rate_diff_10y",
       "label": "日米10Y金利差",
       "tier": 1,
-      "value": 2.43,
-      "chg_5d": 0.05000000000000071,
-      "z_60": 0.7941761239814976,
+      "value": 2.4199999999999995,
+      "chg_5d": 0.040000000000000036,
+      "z_60": 0.7124581988319486,
       "status": "ok",
-      "as_of": "2026-12-29",
+      "as_of": "2026-12-30",
       "is_alert": false
     },
     {
@@ -58,7 +60,7 @@
       "value": 13152.72,
       "chg_5d": -502.7000000000007,
       "z_60": -1.0797616208461003,
-      "status": "ok",
+      "status": "stale",
       "as_of": "2026-12-29",
       "is_alert": false
     },
@@ -108,7 +110,7 @@
       "status": "ok",
       "reason": "ok",
       "sample_size": {
-        "aligned": 279,
+        "aligned": 278,
         "short": 20,
         "base": 60
       },
